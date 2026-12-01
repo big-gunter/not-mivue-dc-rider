@@ -12,6 +12,10 @@ struct LiveView: View {
     @State private var cameraMode: CameraViewMode = .dual
     @State private var snapshotFlashOpacity: Double = 0
     @State private var autoHideHUDTask: Task<Void, Never>?
+    @State private var frontPlayer = RTSPStreamPlayer()
+    @State private var rearPlayer = RTSPStreamPlayer()
+    @State private var isViewVisible = false
+    @State private var hasAppliedInitialViewMode = false
 
     var body: some View {
         GeometryReader { geometry in
@@ -33,7 +37,7 @@ struct LiveView: View {
                             .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.98)))
                     }
                 } else {
-                    disconnectedStage
+                    LiveViewDisconnectedStage()
                 }
 
                 if snapshotFlashOpacity > 0 {
@@ -46,13 +50,22 @@ struct LiveView: View {
         }
         .statusBarHidden(isFullscreen || isHUDHidden)
         .onAppear {
-            cameraMode = store.defaultViewMode
+            isViewVisible = true
+            if !hasAppliedInitialViewMode {
+                cameraMode = store.defaultViewMode
+                hasAppliedInitialViewMode = true
+            }
             updateIdleTimer()
             scheduleHUDAutoHideIfNeeded()
+            syncStreams()
         }
-        .onChange(of: store.connectionState.isConnectedOrWarning) { _, _ in
+        .onChange(of: store.connectionState) { _, _ in
             updateIdleTimer()
             scheduleHUDAutoHideIfNeeded()
+            syncStreams()
+        }
+        .onChange(of: cameraMode) { _, _ in
+            syncStreams()
         }
         .onChange(of: isFullscreen) { _, _ in
             scheduleHUDAutoHideIfNeeded()
@@ -61,7 +74,10 @@ struct LiveView: View {
             scheduleHUDAutoHideIfNeeded()
         }
         .onDisappear {
+            isViewVisible = false
             autoHideHUDTask?.cancel()
+            frontPlayer.stop()
+            rearPlayer.stop()
             UIApplication.shared.isIdleTimerDisabled = false
         }
         .onKeyPress("1") { cameraMode = .front; return .handled }
@@ -77,76 +93,74 @@ struct LiveView: View {
 
     @ViewBuilder
     private func viewportStage(isWideLayout: Bool, deviceInfo: DashcamDeviceInfo) -> some View {
+        let frontAspect = frontPlayer.videoAspectRatio ?? (16.0 / 9.0)
+        let rearAspect = rearPlayer.videoAspectRatio ?? (16.0 / 9.0)
+
         switch cameraMode {
         case .front:
-            StreamViewportPane(
-                channel: .front,
-                showBadge: !isHUDHidden,
-                isDemoMode: deviceInfo.isDemoMode,
-                isRecording: deviceInfo.isRecording
-            )
-            .aspectRatio(16.0 / 9.0, contentMode: .fit)
+            frontPane(deviceInfo: deviceInfo)
+                .aspectRatio(frontAspect, contentMode: .fit)
 
         case .rear:
-            StreamViewportPane(
-                channel: .rear,
-                showBadge: !isHUDHidden,
-                isDemoMode: deviceInfo.isDemoMode,
-                isRecording: deviceInfo.isRecording
-            )
-            .aspectRatio(16.0 / 9.0, contentMode: .fit)
+            rearPane(deviceInfo: deviceInfo)
+                .aspectRatio(rearAspect, contentMode: .fit)
 
         case .dual:
             if isWideLayout {
                 HStack(spacing: 0) {
-                    StreamViewportPane(
-                        channel: .front,
-                        showBadge: !isHUDHidden,
-                        isDemoMode: deviceInfo.isDemoMode,
-                        isRecording: deviceInfo.isRecording
-                    )
-                    .aspectRatio(16.0 / 9.0, contentMode: .fit)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    frontPane(deviceInfo: deviceInfo)
+                        .aspectRatio(frontAspect, contentMode: .fit)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                     RiderColor.dualDivider
                         .frame(width: RiderSpacing.dualGap)
                         .ignoresSafeArea(.container, edges: .vertical)
 
-                    StreamViewportPane(
-                        channel: .rear,
-                        showBadge: !isHUDHidden,
-                        isDemoMode: deviceInfo.isDemoMode,
-                        isRecording: deviceInfo.isRecording
-                    )
-                    .aspectRatio(16.0 / 9.0, contentMode: .fit)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    rearPane(deviceInfo: deviceInfo)
+                        .aspectRatio(rearAspect, contentMode: .fit)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             } else {
                 VStack(spacing: 0) {
-                    StreamViewportPane(
-                        channel: .front,
-                        showBadge: !isHUDHidden,
-                        isDemoMode: deviceInfo.isDemoMode,
-                        isRecording: deviceInfo.isRecording
-                    )
-                    .aspectRatio(16.0 / 9.0, contentMode: .fit)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    frontPane(deviceInfo: deviceInfo)
+                        .aspectRatio(frontAspect, contentMode: .fit)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                     RiderColor.dualDivider
                         .frame(height: RiderSpacing.dualGap)
                         .ignoresSafeArea(.container, edges: .horizontal)
 
-                    StreamViewportPane(
-                        channel: .rear,
-                        showBadge: !isHUDHidden,
-                        isDemoMode: deviceInfo.isDemoMode,
-                        isRecording: deviceInfo.isRecording
-                    )
-                    .aspectRatio(16.0 / 9.0, contentMode: .fit)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    rearPane(deviceInfo: deviceInfo)
+                        .aspectRatio(rearAspect, contentMode: .fit)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
         }
+    }
+
+    private func frontPane(deviceInfo: DashcamDeviceInfo) -> some View {
+        StreamViewportPane(
+            channel: .front,
+            showBadge: !isHUDHidden,
+            isDemoMode: deviceInfo.isDemoMode,
+            isRecording: deviceInfo.isRecording,
+            streamURL: deviceInfo.frontStreamURL,
+            player: frontPlayer,
+            onOpenDiagnostics: { store.isDiagnosticsPresented = true }
+        )
+    }
+
+    private func rearPane(deviceInfo: DashcamDeviceInfo) -> some View {
+        StreamViewportPane(
+            channel: .rear,
+            showBadge: !isHUDHidden,
+            isDemoMode: deviceInfo.isDemoMode,
+            isRecording: deviceInfo.isRecording,
+            streamURL: deviceInfo.rearStreamURL,
+            player: rearPlayer,
+            onSwitchToFront: { cameraMode = .front },
+            onOpenDiagnostics: { store.isDiagnosticsPresented = true }
+        )
     }
 
     private func hudOverlay(isWideLayout: Bool, deviceInfo: DashcamDeviceInfo) -> some View {
@@ -326,7 +340,81 @@ struct LiveView: View {
         .accessibilityLabel("Hide HUD Controls")
     }
 
-    private var disconnectedStage: some View {
+    private func toggleHUDVisibility() {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
+            isHUDHidden.toggle()
+        }
+    }
+
+    private func scheduleHUDAutoHideIfNeeded() {
+        autoHideHUDTask?.cancel()
+        autoHideHUDTask = nil
+
+        let delay = store.autoHideHUDSeconds
+        guard isFullscreen,
+              !isHUDHidden,
+              delay > 0,
+              store.connectionState.isConnectedOrWarning else {
+            return
+        }
+
+        autoHideHUDTask = Task {
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled else { return }
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
+                isHUDHidden = true
+            }
+        }
+    }
+
+    private func triggerFlash() {
+        guard !reduceMotion else { return }
+        snapshotFlashOpacity = 0.45
+        withAnimation(.easeOut(duration: 0.16)) {
+            snapshotFlashOpacity = 0
+        }
+    }
+
+    private func updateIdleTimer() {
+        UIApplication.shared.isIdleTimerDisabled =
+            store.keepScreenAwakeInLiveView && store.connectionState.isConnectedOrWarning
+    }
+
+    private func syncStreams() {
+        guard isViewVisible,
+              let deviceInfo = store.connectionState.activeDeviceInfo,
+              !deviceInfo.isDemoMode else {
+            frontPlayer.stop()
+            rearPlayer.stop()
+            return
+        }
+
+        let wantsFront = cameraMode == .front || cameraMode == .dual
+        let wantsRear = cameraMode == .rear || cameraMode == .dual
+
+        if wantsFront, let frontURL = deviceInfo.frontStreamURL {
+            frontPlayer.start(url: frontURL)
+        } else {
+            frontPlayer.stop()
+        }
+
+        if wantsRear, let rearURL = deviceInfo.rearStreamURL {
+            rearPlayer.start(url: rearURL)
+        } else {
+            rearPlayer.stop()
+        }
+    }
+}
+
+#Preview("Disconnected") {
+    LiveView(isFullscreen: .constant(false), isHUDHidden: .constant(false))
+        .environment(AppStore())
+}
+
+private struct LiveViewDisconnectedStage: View {
+    @Environment(AppStore.self) private var store
+
+    var body: some View {
         VStack(spacing: RiderSpacing.md) {
             HStack {
                 ConnectionStatusPill(
@@ -405,49 +493,4 @@ struct LiveView: View {
             Spacer()
         }
     }
-
-    private func toggleHUDVisibility() {
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
-            isHUDHidden.toggle()
-        }
-    }
-
-    private func scheduleHUDAutoHideIfNeeded() {
-        autoHideHUDTask?.cancel()
-        autoHideHUDTask = nil
-
-        let delay = store.autoHideHUDSeconds
-        guard isFullscreen,
-              !isHUDHidden,
-              delay > 0,
-              store.connectionState.isConnectedOrWarning else {
-            return
-        }
-
-        autoHideHUDTask = Task {
-            try? await Task.sleep(for: .seconds(delay))
-            guard !Task.isCancelled else { return }
-            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
-                isHUDHidden = true
-            }
-        }
-    }
-
-    private func triggerFlash() {
-        guard !reduceMotion else { return }
-        snapshotFlashOpacity = 0.45
-        withAnimation(.easeOut(duration: 0.16)) {
-            snapshotFlashOpacity = 0
-        }
-    }
-
-    private func updateIdleTimer() {
-        UIApplication.shared.isIdleTimerDisabled =
-            store.keepScreenAwakeInLiveView && store.connectionState.isConnectedOrWarning
-    }
-}
-
-#Preview("Disconnected") {
-    LiveView(isFullscreen: .constant(false), isHUDHidden: .constant(false))
-        .environment(AppStore())
 }

@@ -1,25 +1,31 @@
 import SwiftUI
 
-/// Renders a single camera viewport (`FRONT` or `REAR`) with zero-crop 16:9 presentation.
+/// Renders a single camera viewport (`FRONT` or `REAR`) with zero-crop presentation.
 struct StreamViewportPane: View {
     let channel: CameraChannel
     let showBadge: Bool
     let isDemoMode: Bool
     let isRecording: Bool?
+    var streamURL: URL?
+    var player: RTSPStreamPlayer?
+    var onSwitchToFront: (() -> Void)?
+    var onOpenDiagnostics: (() -> Void)?
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             if isDemoMode {
                 SimulatedRoadCanvas(channel: channel)
+            } else if streamURL != nil, let player {
+                liveRTSPStage(player: player)
             } else {
-                liveHTTPPlaceholder
+                unavailableStreamPlaceholder
             }
 
             if showBadge {
                 HStack(spacing: RiderSpacing.xs) {
                     CameraChannelBadge(channel: channel)
                     Spacer(minLength: 0)
-                    Text(isRecording == true ? "1080p60" : "PREVIEW")
+                    Text(resolutionPillLabel)
                         .font(RiderFont.hudPill)
                         .foregroundStyle(RiderColor.hudText.opacity(0.9))
                         .padding(.horizontal, 8)
@@ -33,11 +39,95 @@ struct StreamViewportPane: View {
         .background(RiderColor.bgViewport)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(
-            "\(channel.displayName) camera live feed, \(isDemoMode ? "demo stream playing" : "awaiting stream URL")"
+            "\(channel.displayName) camera live feed, \(accessibilityStateDescription)"
         )
     }
 
-    private var liveHTTPPlaceholder: some View {
+    private var resolutionPillLabel: String {
+        if let player, case .playing(let width, let height) = player.state {
+            return "\(width)×\(height)"
+        }
+        return isRecording == true ? "1080p60" : "PREVIEW"
+    }
+
+    private var accessibilityStateDescription: String {
+        if isDemoMode { return "demo stream playing" }
+        if let player {
+            switch player.state {
+            case .playing: return "live stream playing"
+            case .connecting: return "connecting stream"
+            case .failed(let msg): return "stream unavailable, \(msg)"
+            case .idle: return "stream idle"
+            }
+        }
+        return "awaiting stream URL"
+    }
+
+    @ViewBuilder
+    private func liveRTSPStage(player: RTSPStreamPlayer) -> some View {
+        ZStack {
+            RTSPVideoPlayerView(player: player)
+
+            switch player.state {
+            case .idle, .connecting:
+                HStack(spacing: RiderSpacing.xs) {
+                    ProgressView()
+                        .tint(RiderColor.hudText)
+                    Text("Connecting \(channel.displayName) stream…")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(RiderColor.hudText)
+                }
+                .padding(.horizontal, RiderSpacing.md)
+                .padding(.vertical, RiderSpacing.xs)
+                .videoHUDGlass(in: Capsule(), interactive: false)
+
+            case .playing:
+                EmptyView()
+
+            case .failed(let message):
+                VStack(spacing: RiderSpacing.sm) {
+                    Image(systemName: "video.slash.fill")
+                        .font(.title2)
+                        .foregroundStyle(RiderColor.statusWarning)
+                    Text(message)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(RiderColor.hudText)
+                        .multilineTextAlignment(.center)
+
+                    HStack(spacing: RiderSpacing.sm) {
+                        Button {
+                            player.retry()
+                        } label: {
+                            Label("Retry Stream", systemImage: "arrow.clockwise")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(RiderColor.onAccent)
+                                .padding(.horizontal, RiderSpacing.md)
+                                .frame(minHeight: RiderSpacing.minTap)
+                                .background(RiderColor.accentPrimary, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+
+                        if let onOpenDiagnostics {
+                            Button(action: onOpenDiagnostics) {
+                                Text("Check Connection")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(RiderColor.hudText)
+                                    .padding(.horizontal, RiderSpacing.md)
+                                    .frame(minHeight: RiderSpacing.minTap)
+                                    .videoHUDGlass(in: Capsule(), interactive: true)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .padding(RiderSpacing.md)
+                .background(RiderColor.hudScrim, in: RoundedRectangle(cornerRadius: RiderRadius.card))
+                .padding(RiderSpacing.md)
+            }
+        }
+    }
+
+    private var unavailableStreamPlaceholder: some View {
         ZStack {
             LinearGradient(
                 colors: [Color(white: 0.08), Color.black],
@@ -49,14 +139,45 @@ struct StreamViewportPane: View {
                 Image(systemName: "video.badge.waveform")
                     .font(.largeTitle)
                     .foregroundStyle(channel == .front ? RiderColor.camFront : RiderColor.camRear)
-                Text("\(channel.displayName) Stream Ready")
+                Text("\(channel.displayName) RTSP Stream Not Found")
                     .font(.headline)
                     .foregroundStyle(RiderColor.hudText)
-                Text("Run Endpoint Probe in Camera Diagnostics to confirm RTSP/HTTP stream path.")
-                    .font(.caption)
-                    .foregroundStyle(RiderColor.hudText.opacity(0.75))
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, RiderSpacing.lg)
+                Text(
+                    channel == .rear
+                        ? "Camera exposed /liveRTSP/av4 for Front. Run Endpoint Probe if your firmware uses another Rear stream."
+                        : "Run Endpoint Probe in Camera Diagnostics to confirm RTSP/HTTP stream path."
+                )
+                .font(.caption)
+                .foregroundStyle(RiderColor.hudText.opacity(0.75))
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, RiderSpacing.lg)
+
+                HStack(spacing: RiderSpacing.sm) {
+                    if channel == .rear, let onSwitchToFront {
+                        Button(action: onSwitchToFront) {
+                            Text("Switch to Front")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(RiderColor.onAccent)
+                                .padding(.horizontal, 12)
+                                .frame(minHeight: RiderSpacing.minTap)
+                                .background(RiderColor.accentPrimary, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    if let onOpenDiagnostics {
+                        Button(action: onOpenDiagnostics) {
+                            Text("Open Diagnostics")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(RiderColor.hudText)
+                                .padding(.horizontal, 12)
+                                .frame(minHeight: RiderSpacing.minTap)
+                                .videoHUDGlass(in: Capsule(), interactive: true)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.top, 4)
             }
         }
     }

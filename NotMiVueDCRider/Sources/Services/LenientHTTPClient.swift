@@ -172,8 +172,8 @@ final class LenientHTTPClient: HTTPTransportClient, @unchecked Sendable {
         guard let split = findHeaderBodySplit(in: rawData) else {
             throw DashcamServiceError.invalidResponse
         }
-        let headerData = rawData.subdata(in: 0..<split.headerEndIndex)
-        let rawBody = rawData.subdata(in: split.bodyStartIndex..<rawData.count)
+        let headerData = rawData.subdata(in: rawData.startIndex..<split.headerEndIndex)
+        let rawBody = rawData.subdata(in: split.bodyStartIndex..<rawData.endIndex)
         let head = try parseHeaderBlock(headerData)
 
         let body: Data
@@ -384,7 +384,7 @@ private final class BufferedHTTPDriver: @unchecked Sendable {
 
     private func tryExtractCompletedResponse() -> LenientHTTPResponse? {
         if parsedHead == nil, let split = LenientHTTPClient.findHeaderBodySplit(in: buffer) {
-            let headerData = buffer.subdata(in: 0..<split.headerEndIndex)
+            let headerData = buffer.subdata(in: buffer.startIndex..<split.headerEndIndex)
             guard let head = try? LenientHTTPClient.parseHeaderBlock(headerData) else {
                 return nil
             }
@@ -393,7 +393,7 @@ private final class BufferedHTTPDriver: @unchecked Sendable {
         }
 
         guard let head = parsedHead else { return nil }
-        let currentBodyCount = buffer.count - bodyStartIndex
+        let currentBodyCount = buffer.endIndex - bodyStartIndex
         if let maxBodyBytes {
             if head.statusCode >= 400 || currentBodyCount >= maxBodyBytes {
                 let sliceCount = min(currentBodyCount, maxBodyBytes)

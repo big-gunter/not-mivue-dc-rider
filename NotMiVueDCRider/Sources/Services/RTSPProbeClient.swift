@@ -8,8 +8,14 @@ enum RTSPProbeClient {
         "/liveRTSP/av2",
         "/liveRTSP/av3",
         "/liveRTSP/av4",
+        "/liveRTSP/av5",
+        "/liveRTSP/av6",
+        "/liveRTSP/av7",
+        "/liveRTSP/av8",
         "/liveRTSP/v1",
         "/liveRTSP/v2",
+        "/liveRTSP/front",
+        "/liveRTSP/rear",
         "/live0",
         "/live1"
     ]
@@ -41,7 +47,8 @@ enum RTSPProbeClient {
             let latencyMs = elapsedMs(since: start)
             let statusCode = parseRTSPStatusCode(from: rawText)
             let sanitized = PrivacySanitizer.sanitize(rawText).trimmingCharacters(in: .whitespacesAndNewlines)
-            let snippet = String(sanitized.prefix(400))
+            let limit = sanitized.contains("v=0") ? 1200 : 400
+            let snippet = String(sanitized.prefix(limit))
 
             let classification: HTTPClassification? = statusCode.map { code in
                 HTTPClassification(

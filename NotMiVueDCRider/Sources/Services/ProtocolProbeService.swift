@@ -70,10 +70,11 @@ enum PrivacySanitizer {
             return "<binary payload: \(data.count) bytes>"
         }
         let sanitized = sanitize(text).trimmingCharacters(in: .whitespacesAndNewlines)
-        if sanitized.count <= maxCharacters {
+        let effectiveMax = sanitized.contains("v=0") ? max(maxCharacters, 1200) : maxCharacters
+        if sanitized.count <= effectiveMax {
             return sanitized
         }
-        let index = sanitized.index(sanitized.startIndex, offsetBy: maxCharacters)
+        let index = sanitized.index(sanitized.startIndex, offsetBy: effectiveMax)
         return String(sanitized[..<index]) + "…"
     }
 }

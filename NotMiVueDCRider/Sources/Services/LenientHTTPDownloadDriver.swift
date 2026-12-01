@@ -128,7 +128,7 @@ final class DownloadTransferDriver: @unchecked Sendable {
             guard let split = LenientHTTPClient.findHeaderBodySplit(in: headerBuffer) else {
                 return
             }
-            let headData = headerBuffer.subdata(in: 0..<split.headerEndIndex)
+            let headData = headerBuffer.subdata(in: headerBuffer.startIndex..<split.headerEndIndex)
             let head = try LenientHTTPClient.parseHeaderBlock(headData)
             parsedHead = head
 
@@ -147,7 +147,7 @@ final class DownloadTransferDriver: @unchecked Sendable {
             FileManager.default.createFile(atPath: destinationURL.path, contents: nil)
             fileHandle = try FileHandle(forWritingTo: destinationURL)
 
-            let initialBody = headerBuffer.subdata(in: split.bodyStartIndex..<headerBuffer.count)
+            let initialBody = headerBuffer.subdata(in: split.bodyStartIndex..<headerBuffer.endIndex)
             headerBuffer.removeAll(keepingCapacity: false)
             if !initialBody.isEmpty {
                 try writeBodySlice(initialBody, head: head)

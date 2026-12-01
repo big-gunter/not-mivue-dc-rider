@@ -158,6 +158,8 @@ struct DashcamDeviceInfo: Equatable, Sendable {
     var externalPower: Bool?
     var previewMode: String?
     var capabilityFlags: [String: String]
+    var frontStreamURL: URL?
+    var rearStreamURL: URL?
 
     init(
         model: String,
@@ -172,7 +174,9 @@ struct DashcamDeviceInfo: Equatable, Sendable {
         batteryStage: String? = nil,
         externalPower: Bool? = nil,
         previewMode: String? = nil,
-        capabilityFlags: [String: String] = [:]
+        capabilityFlags: [String: String] = [:],
+        frontStreamURL: URL? = nil,
+        rearStreamURL: URL? = nil
     ) {
         self.model = model
         self.firmwareVersion = firmwareVersion
@@ -187,6 +191,8 @@ struct DashcamDeviceInfo: Equatable, Sendable {
         self.externalPower = externalPower
         self.previewMode = previewMode
         self.capabilityFlags = capabilityFlags
+        self.frontStreamURL = frontStreamURL
+        self.rearStreamURL = rearStreamURL
     }
 
     static let demoPreview = DashcamDeviceInfo(

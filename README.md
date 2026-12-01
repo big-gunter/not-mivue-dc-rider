@@ -7,7 +7,7 @@ An open-source, Swift 6 / SwiftUI universal iPhone and iPad companion app for th
 ## Features & Architecture
 
 - **Universal iPhone & iPad (iOS / iPadOS 26.0+):** Adaptive 3-tab shell (`Live View`, `Library`, `Camera`) using SwiftUI `.sidebarAdaptable` tabs, Dynamic Type support, and geometry-driven Portrait/Landscape layouts.
-- **Zero-Crop Live View (`Front | Rear | Dual`):** Always scales with `.aspectRatio(contentMode: .fit)` over `#000000` with `2 pt` `#1C1C1E` dual dividers—Top-and-Bottom in Portrait (`width <= height`) and Side-by-Side in Landscape (`width > height`). Includes `52×52 pt` roadside HUD buttons, tap-to-hide HUD, fullscreen immersion, and an animated synthetic **Demo Mode** stream for simulator/offline testing.
+- **Zero-Crop Live View (`Front | Rear | Dual`) & Pure-Swift RTSP Player:** Streams live camera video over RTSP-over-TCP (`rtsp://192.168.0.1/liveRTSP/av4`) using a zero-dependency RFC 6184 H.264 RTP depacketizer (`H264RTPDepacketizer`) and hardware-accelerated `AVSampleBufferDisplayLayer`. Always scales with `.aspectRatio(contentMode: .fit)` over `#000000` with `2 pt` `#1C1C1E` dual dividers—Top-and-Bottom in Portrait (`width <= height`) and Side-by-Side in Landscape (`width > height`). Includes `52×52 pt` roadside HUD buttons, tap-to-hide HUD, fullscreen immersion, and an animated synthetic **Demo Mode** stream for simulator/offline testing.
 - **Files-First Media Library (`On Camera` vs. `Saved in Files`):** Streams downloads via temporary `.part` staging files and moves them atomically into `Documents/Videos/`, `Documents/Events/`, and `Documents/Photos/` (`UIFileSharingEnabled` + `LSSupportsOpeningDocumentsInPlace`), making clips immediately visible in the Apple **Files** app and shareable via **AirDrop / Share Sheet**.
 - **Resilient Direct Wi-Fi & Keep-Alive Guard:** Inspects active Wi-Fi (`en0` via `getifaddrs`) to derive subnet gateways (`x.y.z.1`, `x.y.z.254`) alongside verified AIT camera IP `192.168.0.1` and fallback candidates (`192.72.1.1`, `192.168.1.254`, `192.168.1.1`, `192.168.42.1`), schedules `15s` keep-alive heartbeats (`/cgi-bin/Config.cgi?action=get&property=status`, configurable `10s / 15s / 30s`), and raises an `Idle Timeout Risk` alert if pings fail or `> 120s` pass before the camera's `180s` Wi-Fi auto-off.
 - **AIT Protocol Client & Tolerant HTTP Transport:** Implements the verified MiVue Rider DC AIT CGI protocol (`Vendor.DeviceInfo.*`, `Camera.Menu.*` + dynamic `Camera.Menu.List.*`, paginated `dir`/`reardir` XML listing, `/mnt/mmc/...` streaming downloads, `TimeSettings`, `Video=record`, `AppExit`), using `LenientHTTPClient` (`NWConnection`) to tolerate firmware response quirks such as bare `writing settings to Flash` header lines and HTML/plain-text `"Document Not Found"` responses (`"Not available on this firmware"`). Includes non-destructive HTTP + RTSP port `554` **Endpoint Probes** with automatic `PrivacySanitizer` redaction.
@@ -28,9 +28,10 @@ An open-source, Swift 6 / SwiftUI universal iPhone and iPad companion app for th
 │       ├── Models/                    # DashcamModels
 │       ├── Services/                  # GatewayDiscoveryService, LenientHTTPClient, AITProtocolParser,
 │       │                              # LiveHTTPDashcamClient, ProtocolProbeService, RTSPProbeClient,
+│       │                              # H264RTPDepacketizer, RTSPConnectionDriver, RTSPStreamPlayer,
 │       │                              # FilesStorageService, KeepAliveManager, MockDashcamClient
-│       └── Views/                     # RootShellView, LiveView, LibraryView, CameraView & diagnostic/queue sheets
-├── NotMiVueDCRiderTests/              # Unit tests for AIT parser, live client, classifier, probe redaction, storage, keep-alive, gateway
+│       └── Views/                     # RootShellView, LiveView, RTSPVideoPlayerView, LibraryView, CameraView & sheets
+├── NotMiVueDCRiderTests/              # Unit tests for RTSP/H.264, AIT parser, sockets, live client, probe, storage, keep-alive
 ├── docs/                              # UX_SPEC.md and UI_SPEC.md
 └── project.yml                        # XcodeGen specification
 ```

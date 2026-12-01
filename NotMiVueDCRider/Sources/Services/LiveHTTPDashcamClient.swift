@@ -13,13 +13,15 @@ actor LiveHTTPDashcamClient: DashcamClientProtocol {
     private static let maxDirectoryPages = 100
 
     private let httpClient: HTTPTransportClient
+    private let discoverRTSPStreams: Bool
     private var gatewayIP: String = "192.168.0.1"
     private var cachedProperties: [String: String] = [:]
     private var cachedSettings: [CameraSetting] = []
     private var cachedDeviceInfo: DashcamDeviceInfo?
 
-    init(httpClient: HTTPTransportClient = LenientHTTPClient()) {
+    init(httpClient: HTTPTransportClient = LenientHTTPClient(), discoverRTSPStreams: Bool? = nil) {
         self.httpClient = httpClient
+        self.discoverRTSPStreams = discoverRTSPStreams ?? (httpClient is LenientHTTPClient)
     }
 
     func connect(gatewayIP: String) async throws -> DashcamDeviceInfo {
@@ -39,7 +41,12 @@ actor LiveHTTPDashcamClient: DashcamClientProtocol {
         case .ok(let properties, _):
             cachedProperties = properties
             cachedSettings = AITProtocolParser.parseMenuSettings(properties: properties)
-            let deviceInfo = AITProtocolParser.parseDeviceInfo(properties: properties, gatewayIP: gatewayIP)
+            var deviceInfo = AITProtocolParser.parseDeviceInfo(properties: properties, gatewayIP: gatewayIP)
+            if discoverRTSPStreams {
+                let discovered = await discoverLiveRTSPStreams(gatewayIP: gatewayIP)
+                deviceInfo.frontStreamURL = discovered.front
+                deviceInfo.rearStreamURL = discovered.rear
+            }
             cachedDeviceInfo = deviceInfo
             return deviceInfo
 
@@ -315,6 +322,28 @@ actor LiveHTTPDashcamClient: DashcamClientProtocol {
     }
 
     // MARK: - Helpers
+
+    private func discoverLiveRTSPStreams(gatewayIP: String) async -> (front: URL?, rear: URL?) {
+        let paths = ["/liveRTSP/av4", "/liveRTSP/av5", "/liveRTSP/av6"]
+        var validURLs: [URL] = []
+
+        for path in paths {
+            let probe = await RTSPProbeClient.probeEndpoint(
+                host: gatewayIP,
+                port: 554,
+                path: path,
+                timeout: 1.5
+            )
+            if probe.statusCode == 200, let url = URL(string: "rtsp://\(gatewayIP):554\(path)") {
+                validURLs.append(url)
+            }
+        }
+
+        return (
+            front: validURLs.first,
+            rear: validURLs.count >= 2 ? validURLs[1] : nil
+        )
+    }
 
     private func normalizeWireValue(_ value: String, for setting: CameraSetting) -> String {
         if case .toggle = setting.kind {
