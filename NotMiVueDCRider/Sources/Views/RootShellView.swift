@@ -58,7 +58,7 @@ struct RootShellView: View {
         }
         .sheet(isPresented: $bindableStore.isConnectionPopoverPresented) {
             ConnectionQuickSheet()
-                .presentationDetents([.medium])
+                .presentationDetents([.medium, .large])
         }
     }
 }
@@ -82,6 +82,14 @@ struct ConnectionQuickSheet: View {
                     } else {
                         LabeledContent("Detected Gateway", value: store.detectedGatewayDisplay)
                             .font(RiderFont.telemetry)
+                    }
+                }
+
+                if !store.keepAliveManager.recentPingLogs.isEmpty {
+                    Section("Recent Heartbeats") {
+                        ForEach(store.keepAliveManager.recentPingLogs.prefix(5)) { entry in
+                            KeepAlivePingRow(entry: entry)
+                        }
                     }
                 }
 

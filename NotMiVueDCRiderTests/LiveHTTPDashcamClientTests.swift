@@ -13,12 +13,55 @@ final class LiveHTTPDashcamClientTests: XCTestCase {
         XCTAssertEqual(info.firmwareVersion, "VO07.08.11.BA1WD.26")
         XCTAssertEqual(info.isRecording, false)
 
-        let rtt = try await client.sendKeepAlive()
-        XCTAssertGreaterThan(rtt, 0)
+        let pathsAfterConnect = await mockTransport.recordedPaths
+        XCTAssertTrue(pathsAfterConnect.contains { $0.contains("property=broadcast") })
+
+        let rttTick1 = try await client.sendKeepAlive()
+        XCTAssertGreaterThan(rttTick1, 0)
+        let latestAfterTick1 = await client.latestRecordingState
+        XCTAssertEqual(latestAfterTick1, true)
+
+        let pathsAfterTick1 = await mockTransport.recordedPaths
+        XCTAssertTrue(pathsAfterTick1.contains { $0.contains("property=status") })
+        XCTAssertTrue(pathsAfterTick1.contains { $0.contains("property=Camera.Preview.MJPEG.status.record") })
+        // Broadcast was only sent once during connect(), not on tick 1.
+        XCTAssertEqual(pathsAfterTick1.filter { $0.contains("property=broadcast") }.count, 1)
+
+        let rttTick2 = try await client.sendKeepAlive()
+        XCTAssertGreaterThan(rttTick2, 0)
+        let pathsAfterTick2 = await mockTransport.recordedPaths
+        // Every 2nd tick also sends broadcast (so now 2 total: 1 on connect + 1 on tick 2).
+        XCTAssertEqual(pathsAfterTick2.filter { $0.contains("property=broadcast") }.count, 2)
 
         await client.disconnect()
         let recordedPaths = await mockTransport.recordedPaths
         XCTAssertTrue(recordedPaths.contains { $0.contains("property=AppExit&value=YES") })
+    }
+
+    func testConnectSucceedsWhenBroadcastReturns404AndFallsBackOnURLSessionCannotParse() async throws {
+        let mockTransport = MockHTTPTransportClient { path in
+            if path.contains("property=broadcast") {
+                return LenientHTTPResponse(
+                    head: LenientHTTPResponseHead(statusCode: 404, reasonPhrase: "Not Found", headers: [:], rawHeaderLines: []),
+                    body: Data("404 Not Found".utf8)
+                )
+            }
+            return Self.routeMockPath(path)
+        }
+
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [FailingCannotParseURLProtocol.self]
+        let fallbackSession = URLSession(configuration: config)
+
+        let client = LiveHTTPDashcamClient(httpClient: mockTransport, keepAliveSession: fallbackSession)
+        let info = try await client.connect(gatewayIP: "192.168.0.1")
+        XCTAssertEqual(info.model, "MiVue Rider DC")
+
+        _ = try await client.sendKeepAlive()
+        let recordedPaths = await mockTransport.recordedPaths
+        XCTAssertTrue(recordedPaths.contains { $0.contains("property=broadcast") })
+        XCTAssertTrue(recordedPaths.contains { $0.contains("property=status") })
+        XCTAssertTrue(recordedPaths.contains { $0.contains("property=Camera.Preview.MJPEG.status.record") })
     }
 
     func testPaginatedMediaListingAndDownloadToFiles() async throws {
@@ -171,4 +214,15 @@ private actor MockHTTPTransportClient: HTTPTransportClient {
         progress(1.0, 5_000_000)
         return LenientHTTPResponseHead(statusCode: 200, reasonPhrase: "OK", headers: [:], rawHeaderLines: [])
     }
+}
+
+private final class FailingCannotParseURLProtocol: URLProtocol, @unchecked Sendable {
+    override static func canInit(with request: URLRequest) -> Bool { true }
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        client?.urlProtocol(self, didFailWithError: URLError(.cannotParseResponse))
+    }
+
+    override func stopLoading() {}
 }

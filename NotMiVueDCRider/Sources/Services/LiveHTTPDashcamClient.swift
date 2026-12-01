@@ -1,6 +1,6 @@
 import Foundation
 
-/// Live AIT-platform MiVue Rider DC Pro HTTP port 80 client backed by `LenientHTTPClient`.
+/// Live AIT-platform MiVue Rider DC Pro HTTP port 80 client using persistent `URLSession` GETs and `LenientHTTPClient`.
 actor LiveHTTPDashcamClient: DashcamClientProtocol {
     private static let handshakePath =
         "/cgi-bin/Config.cgi?action=get" +
@@ -9,26 +9,44 @@ actor LiveHTTPDashcamClient: DashcamClientProtocol {
         "&property=Camera.Preview.MJPEG.status.record" +
         "&property=Net.WIFI_AP.*"
 
+    private static let broadcastPath = "/cgi-bin/Config.cgi?action=get&property=broadcast"
+    private static let statusPath = "/cgi-bin/Config.cgi?action=get&property=status"
+    private static let recordingStatusPath = "/cgi-bin/Config.cgi?action=get&property=Camera.Preview.MJPEG.status.record"
+    private static let sdStatePath = "/cgi-bin/Config.cgi?action=get&property=Camera.Menu.SDState"
+
     private static let directoryPageSize = 16
     private static let maxDirectoryPages = 100
 
     private let httpClient: HTTPTransportClient
+    private let getSession: URLSession?
     private let discoverRTSPStreams: Bool
     private var gatewayIP: String = "192.168.0.1"
     private var cachedProperties: [String: String] = [:]
     private var cachedSettings: [CameraSetting] = []
     private var cachedDeviceInfo: DashcamDeviceInfo?
+    private var keepAliveTickCounter = 0
+    private(set) var latestRecordingState: Bool?
 
-    init(httpClient: HTTPTransportClient = LenientHTTPClient(), discoverRTSPStreams: Bool? = nil) {
+    init(
+        httpClient: HTTPTransportClient = LenientHTTPClient(),
+        keepAliveSession: URLSession? = nil,
+        discoverRTSPStreams: Bool? = nil
+    ) {
         self.httpClient = httpClient
+        if let keepAliveSession {
+            self.getSession = keepAliveSession
+        } else if httpClient is LenientHTTPClient {
+            self.getSession = URLSession(configuration: Self.makeKeepAliveSessionConfiguration())
+        } else {
+            self.getSession = nil
+        }
         self.discoverRTSPStreams = discoverRTSPStreams ?? (httpClient is LenientHTTPClient)
     }
 
     func connect(gatewayIP: String) async throws -> DashcamDeviceInfo {
         self.gatewayIP = gatewayIP
-        let response = try await httpClient.get(
-            host: gatewayIP,
-            port: 80,
+        self.keepAliveTickCounter = 0
+        let response = try await performStandardGet(
             pathAndQuery: Self.handshakePath,
             timeout: 4.0
         )
@@ -42,6 +60,9 @@ actor LiveHTTPDashcamClient: DashcamClientProtocol {
             cachedProperties = properties
             cachedSettings = AITProtocolParser.parseMenuSettings(properties: properties)
             var deviceInfo = AITProtocolParser.parseDeviceInfo(properties: properties, gatewayIP: gatewayIP)
+            latestRecordingState = deviceInfo.isRecording
+            // Register active app session with the camera Wi-Fi daemon (non-fatal if unsupported).
+            _ = try? await performStandardGet(pathAndQuery: Self.broadcastPath, timeout: 2.0)
             if discoverRTSPStreams {
                 let discovered = await discoverLiveRTSPStreams(gatewayIP: gatewayIP)
                 deviceInfo.frontStreamURL = discovered.front
@@ -61,6 +82,8 @@ actor LiveHTTPDashcamClient: DashcamClientProtocol {
             guard (200..<400).contains(response.statusCode) else {
                 throw DashcamServiceError.httpError(statusCode: response.statusCode)
             }
+            latestRecordingState = nil
+            _ = try? await performStandardGet(pathAndQuery: Self.broadcastPath, timeout: 2.0)
             let fallback = DashcamDeviceInfo(
                 model: "MiVue Rider DC Pro",
                 firmwareVersion: "Detected via HTTP :80",
@@ -88,19 +111,33 @@ actor LiveHTTPDashcamClient: DashcamClientProtocol {
 
     func sendKeepAlive() async throws -> TimeInterval {
         let start = ContinuousClock.now
-        let response = try await httpClient.get(
-            host: gatewayIP,
-            port: 80,
-            pathAndQuery: "/cgi-bin/Config.cgi?action=get&property=status",
+        keepAliveTickCounter += 1
+
+        let statusResponse = try await performStandardGet(
+            pathAndQuery: Self.statusPath,
             timeout: 3.0
         )
 
-        guard (200..<400).contains(response.statusCode) else {
-            throw DashcamServiceError.httpError(statusCode: response.statusCode)
+        guard (200..<400).contains(statusResponse.statusCode) else {
+            throw DashcamServiceError.httpError(statusCode: statusResponse.statusCode)
         }
 
-        if case .errorCode(let code, _) = AITProtocolParser.parseCGIResponse(response.body) {
+        if case .errorCode(let code, _) = AITProtocolParser.parseCGIResponse(statusResponse.body) {
             throw DashcamServiceError.httpError(statusCode: code)
+        }
+
+        let recordResponse = try await performStandardGet(
+            pathAndQuery: Self.recordingStatusPath,
+            timeout: 3.0
+        )
+        if (200..<400).contains(recordResponse.statusCode),
+           let parsedRecording = Self.parseRecordingState(from: recordResponse.body) {
+            latestRecordingState = parsedRecording
+        }
+
+        if keepAliveTickCounter.isMultiple(of: 2) {
+            _ = try? await performStandardGet(pathAndQuery: Self.broadcastPath, timeout: 2.5)
+            _ = try? await performStandardGet(pathAndQuery: Self.sdStatePath, timeout: 2.5)
         }
 
         let elapsed = ContinuousClock.now - start
@@ -303,18 +340,15 @@ actor LiveHTTPDashcamClient: DashcamClientProtocol {
             }
         }
 
-        let statusResponse = try await httpClient.get(
-            host: gatewayIP,
-            port: 80,
-            pathAndQuery: "/cgi-bin/Config.cgi?action=get&property=Camera.Preview.MJPEG.status.record",
+        let statusResponse = try await performStandardGet(
+            pathAndQuery: Self.recordingStatusPath,
             timeout: 3.0
         )
-        if case .ok(let props, _) = AITProtocolParser.parseCGIResponse(statusResponse.body),
-           let raw = props.values.first?.lowercased() {
-            if raw == "recording" { return true }
-            if raw == "standby" || raw == "idle" || raw == "stop" { return false }
+        let parsed = Self.parseRecordingState(from: statusResponse.body)
+        if let parsed {
+            latestRecordingState = parsed
         }
-        return nil
+        return parsed
     }
 
     func formatSDCard() async throws {
@@ -322,6 +356,73 @@ actor LiveHTTPDashcamClient: DashcamClientProtocol {
     }
 
     // MARK: - Helpers
+
+    private static func makeKeepAliveSessionConfiguration() -> URLSessionConfiguration {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 4.0
+        config.timeoutIntervalForResource = 10.0
+        config.waitsForConnectivity = false
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        config.httpAdditionalHeaders = [
+            "User-Agent": LenientHTTPClient.mimickedUserAgent,
+            "Cache-Control": "no-cache"
+        ]
+        return config
+    }
+
+    private func performStandardGet(pathAndQuery: String, timeout: TimeInterval) async throws -> LenientHTTPResponse {
+        guard let getSession,
+              let url = URL(string: "http://\(gatewayIP)\(pathAndQuery)") else {
+            return try await httpClient.get(host: gatewayIP, port: 80, pathAndQuery: pathAndQuery, timeout: timeout)
+        }
+
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
+        request.httpMethod = "GET"
+        request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+
+        do {
+            let (data, urlResponse) = try await getSession.data(for: request)
+            guard let httpResponse = urlResponse as? HTTPURLResponse else {
+                return try await httpClient.get(host: gatewayIP, port: 80, pathAndQuery: pathAndQuery, timeout: timeout)
+            }
+            var headers: [String: String] = [:]
+            for (key, value) in httpResponse.allHeaderFields {
+                if let headerKey = key as? String, let headerValue = value as? String {
+                    headers[headerKey] = headerValue
+                }
+            }
+            let head = LenientHTTPResponseHead(
+                statusCode: httpResponse.statusCode,
+                reasonPhrase: HTTPURLResponse.localizedString(forStatusCode: httpResponse.statusCode),
+                headers: headers,
+                rawHeaderLines: []
+            )
+            return LenientHTTPResponse(head: head, body: data)
+        } catch let urlError as URLError where urlError.code == .cannotParseResponse {
+            return try await httpClient.get(host: gatewayIP, port: 80, pathAndQuery: pathAndQuery, timeout: timeout)
+        } catch let nsError as NSError where nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCannotParseResponse {
+            return try await httpClient.get(host: gatewayIP, port: 80, pathAndQuery: pathAndQuery, timeout: timeout)
+        } catch let urlError as URLError {
+            switch urlError.code {
+            case .timedOut:
+                throw DashcamServiceError.timeout
+            case .cannotConnectToHost, .networkConnectionLost, .notConnectedToInternet:
+                throw DashcamServiceError.networkUnreachable
+            default:
+                throw urlError
+            }
+        }
+    }
+
+    private static func parseRecordingState(from body: Data) -> Bool? {
+        guard case .ok(let props, _) = AITProtocolParser.parseCGIResponse(body),
+              let raw = (props["Camera.Preview.MJPEG.status.record"] ?? props.values.first)?.lowercased() else {
+            return nil
+        }
+        if raw == "recording" { return true }
+        if raw == "standby" || raw == "idle" || raw == "stop" { return false }
+        return nil
+    }
 
     private func discoverLiveRTSPStreams(gatewayIP: String) async -> (front: URL?, rear: URL?) {
         let paths = ["/liveRTSP/av4", "/liveRTSP/av5", "/liveRTSP/av6"]

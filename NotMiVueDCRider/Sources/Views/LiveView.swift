@@ -51,18 +51,22 @@ struct LiveView: View {
         .statusBarHidden(isFullscreen || isHUDHidden)
         .onAppear {
             isViewVisible = true
+            store.isLiveViewVisible = true
             if !hasAppliedInitialViewMode {
                 cameraMode = store.defaultViewMode
                 hasAppliedInitialViewMode = true
             }
-            updateIdleTimer()
+            store.syncIdleTimer()
             scheduleHUDAutoHideIfNeeded()
             syncStreams()
         }
         .onChange(of: store.connectionState) { _, _ in
-            updateIdleTimer()
+            store.syncIdleTimer()
             scheduleHUDAutoHideIfNeeded()
             syncStreams()
+        }
+        .onChange(of: store.keepScreenAwakeInLiveView) { _, _ in
+            store.syncIdleTimer()
         }
         .onChange(of: cameraMode) { _, _ in
             syncStreams()
@@ -75,10 +79,11 @@ struct LiveView: View {
         }
         .onDisappear {
             isViewVisible = false
+            store.isLiveViewVisible = false
             autoHideHUDTask?.cancel()
             frontPlayer.stop()
             rearPlayer.stop()
-            UIApplication.shared.isIdleTimerDisabled = false
+            store.syncIdleTimer()
         }
         .onKeyPress("1") { cameraMode = .front; return .handled }
         .onKeyPress("2") { cameraMode = .rear; return .handled }
@@ -373,11 +378,6 @@ struct LiveView: View {
         withAnimation(.easeOut(duration: 0.16)) {
             snapshotFlashOpacity = 0
         }
-    }
-
-    private func updateIdleTimer() {
-        UIApplication.shared.isIdleTimerDisabled =
-            store.keepScreenAwakeInLiveView && store.connectionState.isConnectedOrWarning
     }
 
     private func syncStreams() {

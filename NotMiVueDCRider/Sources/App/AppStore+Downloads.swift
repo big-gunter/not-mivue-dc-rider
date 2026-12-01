@@ -124,8 +124,10 @@ extension AppStore {
                 )
             }
             self.activeDownloadTasks[item.id] = nil
+            self.syncIdleTimer()
         }
         activeDownloadTasks[item.id] = task
+        syncIdleTimer()
     }
 
     private func updateDownloadStatus(id: String, status: DownloadStatus) {
@@ -141,6 +143,7 @@ extension AppStore {
         activeDownloadTasks[id]?.cancel()
         activeDownloadTasks[id] = nil
         downloadQueue.removeAll { $0.id == id }
+        syncIdleTimer()
     }
 
     func pauseAllDownloads() {
@@ -150,6 +153,7 @@ extension AppStore {
             updateDownloadStatus(id: id, status: .paused(reason: "Paused by user"))
         }
         activeDownloadTasks.removeAll()
+        syncIdleTimer()
     }
 
     func retryFailedDownloads() {

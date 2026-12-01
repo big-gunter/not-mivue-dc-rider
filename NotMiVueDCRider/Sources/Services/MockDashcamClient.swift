@@ -8,6 +8,8 @@ actor MockDashcamClient: DashcamClientProtocol {
     private var isRecording = true
     private var gatewayIP = "192.72.1.1"
 
+    var latestRecordingState: Bool? { isRecording }
+
     init() {
         self.mediaItems = MockDemoFixtures.makeMediaItems()
         self.settings = MockDemoFixtures.makeSettings()

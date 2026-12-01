@@ -149,7 +149,7 @@ struct DashcamDeviceInfo: Equatable, Sendable {
     let firmwareVersion: String
     let gatewayIP: String
     let ssidDisplay: String
-    let isRecording: Bool?
+    var isRecording: Bool?
     let sdCardStorage: SDCardStorageInfo?
     let capabilities: DashcamCapabilities
     let isDemoMode: Bool

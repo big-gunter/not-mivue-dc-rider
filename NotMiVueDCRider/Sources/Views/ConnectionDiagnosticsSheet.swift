@@ -76,6 +76,14 @@ struct ConnectionDiagnosticsSheet: View {
                     }
                 }
 
+                if !store.keepAliveManager.recentPingLogs.isEmpty {
+                    Section("Keep-Alive Activity (\(store.keepAliveManager.recentPingLogs.count))") {
+                        ForEach(store.keepAliveManager.recentPingLogs) { entry in
+                            KeepAlivePingRow(entry: entry)
+                        }
+                    }
+                }
+
                 Section {
                     Button {
                         Task { await store.runSafeEndpointProbe() }
@@ -198,6 +206,27 @@ struct ConnectionDiagnosticsSheet: View {
         if result.isHealthy200 { return RiderColor.statusLive }
         if result.isCapabilityUnsupported { return RiderColor.statusWarning }
         return RiderColor.statusError
+    }
+}
+
+/// Concise single heartbeat entry row shared by `ConnectionQuickSheet` and `ConnectionDiagnosticsSheet`.
+struct KeepAlivePingRow: View {
+    let entry: KeepAlivePingLogEntry
+
+    var body: some View {
+        HStack(spacing: RiderSpacing.xs) {
+            Circle()
+                .fill(entry.succeeded ? RiderColor.statusLive : RiderColor.statusError)
+                .frame(width: 8, height: 8)
+            Text(entry.timestamp.formatted(date: .omitted, time: .standard))
+                .font(RiderFont.telemetrySM)
+                .foregroundStyle(RiderColor.textSecondary)
+            Spacer()
+            Text(entry.summary)
+                .font(RiderFont.telemetrySM)
+                .foregroundStyle(entry.succeeded ? RiderColor.textPrimary : RiderColor.statusError)
+                .lineLimit(1)
+        }
     }
 }
 

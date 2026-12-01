@@ -1,6 +1,29 @@
 import Foundation
 import Observation
 
+/// Single heartbeat ping result recorded by `KeepAliveManager` for hardware diagnostics.
+struct KeepAlivePingLogEntry: Identifiable, Equatable, Sendable {
+    let id: UUID
+    let timestamp: Date
+    let succeeded: Bool
+    let roundTripMs: Int?
+    let summary: String
+
+    init(
+        id: UUID = UUID(),
+        timestamp: Date,
+        succeeded: Bool,
+        roundTripMs: Int?,
+        summary: String
+    ) {
+        self.id = id
+        self.timestamp = timestamp
+        self.succeeded = succeeded
+        self.roundTripMs = roundTripMs
+        self.summary = summary
+    }
+}
+
 /// Schedules periodic keep-alive heartbeats (< 180s camera auto-off) and detects Idle Timeout Risk (> 120s).
 @MainActor
 @Observable
@@ -8,6 +31,7 @@ final class KeepAliveManager {
     /// Camera powers off Wi-Fi at 180s; warn at > 120s so rider has a 60-second safety margin.
     static let idleWarningThresholdSeconds: TimeInterval = 120
     static let cameraAutoOffSeconds: TimeInterval = 180
+    static let maxRecentPingLogs = 20
 
     var interval: KeepAliveInterval
     private(set) var isRunning = false
@@ -16,6 +40,8 @@ final class KeepAliveManager {
     private(set) var lastRoundTripMs: Int?
     private(set) var isIdleTimeoutRisk = false
     private(set) var tickCount = 0
+    /// Most recent heartbeat logs (newest first, capped at `maxRecentPingLogs`).
+    private(set) var recentPingLogs: [KeepAlivePingLogEntry] = []
 
     private var heartbeatTask: Task<Void, Never>?
     private var pingHandler: (@Sendable () async throws -> TimeInterval)?
@@ -51,6 +77,15 @@ final class KeepAliveManager {
         return "Active (\(interval.label) • Last OK \(ackAge)s ago)"
     }
 
+    var diagnosticReportSummary: String {
+        guard !recentPingLogs.isEmpty else { return statusSummary }
+        let iso = ISO8601DateFormatter()
+        let recent = recentPingLogs.prefix(5).map { entry in
+            "[\(iso.string(from: entry.timestamp))] \(entry.summary)"
+        }.joined(separator: "; ")
+        return "\(statusSummary) | Recent: \(recent)"
+    }
+
     func start(
         initialAckDate: Date? = nil,
         pingHandler: @escaping @Sendable () async throws -> TimeInterval,
@@ -62,6 +97,7 @@ final class KeepAliveManager {
         self.lastAckDate = initialAckDate ?? nowProvider()
         self.consecutiveFailures = 0
         self.isIdleTimeoutRisk = false
+        self.recentPingLogs = []
         self.isRunning = true
 
         heartbeatTask = Task { [weak self] in
@@ -106,15 +142,42 @@ final class KeepAliveManager {
 
         do {
             let rttSeconds = try await pingHandler()
-            lastAckDate = nowProvider()
+            let now = nowProvider()
+            let rttMs = max(1, Int((rttSeconds * 1_000).rounded()))
+            lastAckDate = now
             consecutiveFailures = 0
-            lastRoundTripMs = max(1, Int((rttSeconds * 1_000).rounded()))
-            evaluateHealth(at: nowProvider())
+            lastRoundTripMs = rttMs
+            appendPingLog(
+                KeepAlivePingLogEntry(
+                    timestamp: now,
+                    succeeded: true,
+                    roundTripMs: rttMs,
+                    summary: "OK (\(rttMs) ms)"
+                )
+            )
+            evaluateHealth(at: now)
             return true
         } catch {
+            let now = nowProvider()
             consecutiveFailures += 1
-            evaluateHealth(at: nowProvider())
+            let sanitizedError = PrivacySanitizer.sanitize(error.localizedDescription)
+            appendPingLog(
+                KeepAlivePingLogEntry(
+                    timestamp: now,
+                    succeeded: false,
+                    roundTripMs: nil,
+                    summary: "Failed: \(sanitizedError)"
+                )
+            )
+            evaluateHealth(at: now)
             return false
+        }
+    }
+
+    private func appendPingLog(_ entry: KeepAlivePingLogEntry) {
+        recentPingLogs.insert(entry, at: 0)
+        if recentPingLogs.count > Self.maxRecentPingLogs {
+            recentPingLogs.removeLast(recentPingLogs.count - Self.maxRecentPingLogs)
         }
     }
 

@@ -2,6 +2,7 @@ import Foundation
 
 /// Protocol abstracting all MiVue dashcam networking so real HTTP and Demo Mode share one UI & state machine.
 protocol DashcamClientProtocol: Sendable {
+    var latestRecordingState: Bool? { get async }
     func connect(gatewayIP: String) async throws -> DashcamDeviceInfo
     func disconnect() async
     func sendKeepAlive() async throws -> TimeInterval
