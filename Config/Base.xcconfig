@@ -1,0 +1,10 @@
+// Base build configuration shared across targets.
+// Local signing identity and team ID are intentionally omitted and loaded optionally from Local.xcconfig.
+#include? "Local.xcconfig"
+
+SWIFT_VERSION = 6.0
+SWIFT_STRICT_CONCURRENCY = complete
+IPHONEOS_DEPLOYMENT_TARGET = 26.0
+TARGETED_DEVICE_FAMILY = 1,2
+CODE_SIGN_STYLE = Automatic
+PRODUCT_BUNDLE_IDENTIFIER = org.notmivue.dcrider

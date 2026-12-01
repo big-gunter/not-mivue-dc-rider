@@ -1,0 +1,48 @@
+name: NotMiVueDCRider
+options:
+  bundleIdPrefix: org.notmivue
+  deploymentTarget:
+    iOS: "26.0"
+  xcodeVersion: "26.0"
+  createIntermediateGroups: true
+
+configFiles:
+  Debug: Config/Base.xcconfig
+  Release: Config/Base.xcconfig
+
+targets:
+  NotMiVueDCRider:
+    type: application
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: NotMiVueDCRider/Sources
+      - path: NotMiVueDCRider/Resources
+        excludes:
+          - Info.plist
+    settings:
+      base:
+        INFOPLIST_FILE: NotMiVueDCRider/Resources/Info.plist
+        SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: complete
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentPrimary
+        SUPPORTS_MACCATALYST: NO
+        ENABLE_USER_SCRIPT_SANDBOXING: YES
+        DEVELOPMENT_ASSET_PATHS: ""
+
+  NotMiVueDCRiderTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: NotMiVueDCRiderTests
+    dependencies:
+      - target: NotMiVueDCRider
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: complete
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1,2"

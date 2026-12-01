@@ -1,0 +1,5 @@
+// Copy this file to Config/Local.xcconfig (gitignored) and enter your personal Apple Developer Team ID.
+// Never commit Config/Local.xcconfig or personal signing identifiers to version control.
+
+DEVELOPMENT_TEAM = YOUR_APPLE_TEAM_ID
+PRODUCT_BUNDLE_IDENTIFIER = com.yourname.notmivue.dcrider

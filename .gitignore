@@ -1,0 +1,33 @@
+# Secrets & Local Signing Configuration
+.env
+.env.*
+!.env.example
+Config/Local.xcconfig
+
+# Xcode & Build Artifacts
+xcuserdata/
+*.xcuserdata
+project.xcworkspace/xcuserdata/
+DerivedData/
+.build/
+build/
+*.ipa
+*.dSYM
+*.dSYM.zip
+*.xcarchive
+
+# macOS
+.DS_Store
+
+# Captured Media & Packet Logs (Privacy & Repo Hygiene)
+*.mp4
+*.mov
+*.avi
+*.ts
+*.jpg
+*.jpeg
+*.png
+*.heic
+*.pcap
+*.pcapng
+*.har
