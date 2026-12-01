@@ -49,6 +49,20 @@ final class ProtocolProbeServiceTests: XCTestCase {
         XCTAssertTrue(clean.contains("\"model\":\"DC Pro\"}"))
     }
 
+    func testPrivacySanitizerRedactsAITWiFiAPCryptoKeyAndCustomSSID() {
+        let raw = """
+        Net.WIFI_AP.SSID=CustomRiderCam
+        Net.WIFI_AP.CryptoKey=MySecretPass123
+        """
+
+        let clean = PrivacySanitizer.sanitize(raw)
+
+        XCTAssertFalse(clean.contains("CustomRiderCam"))
+        XCTAssertFalse(clean.contains("MySecretPass123"))
+        XCTAssertTrue(clean.contains("Net.WIFI_AP.SSID=[REDACTED]"))
+        XCTAssertTrue(clean.contains("Net.WIFI_AP.CryptoKey=[REDACTED]"))
+    }
+
     func testRunSafeProbeAgainstMockedURLProtocol() async {
         MockProbeURLProtocol.handler = { request in
             let url = request.url!

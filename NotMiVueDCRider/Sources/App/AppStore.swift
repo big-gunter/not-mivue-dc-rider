@@ -91,7 +91,7 @@ final class AppStore {
         if GatewayDiscoveryService.isValidIPv4(override) {
             return override
         }
-        return gatewayDiscovery.rankedCandidateGateways(manualOverride: nil).first ?? "192.72.1.1"
+        return gatewayDiscovery.rankedCandidateGateways(manualOverride: nil).first ?? "192.168.0.1"
     }
 
     var shouldShowCameraAlertBadge: Bool {
@@ -303,6 +303,37 @@ final class AppStore {
         }
     }
 
+    func toggleCameraRecording() async {
+        do {
+            let updatedRecording = try await activeClient.toggleRecording()
+            if let existing = connectionState.activeDeviceInfo {
+                let updatedInfo = DashcamDeviceInfo(
+                    model: existing.model,
+                    firmwareVersion: existing.firmwareVersion,
+                    gatewayIP: existing.gatewayIP,
+                    ssidDisplay: existing.ssidDisplay,
+                    isRecording: updatedRecording ?? existing.isRecording,
+                    sdCardStorage: existing.sdCardStorage,
+                    capabilities: existing.capabilities,
+                    isDemoMode: existing.isDemoMode,
+                    platform: existing.platform,
+                    batteryStage: existing.batteryStage,
+                    externalPower: existing.externalPower,
+                    previewMode: existing.previewMode,
+                    capabilityFlags: existing.capabilityFlags
+                )
+                connectionState = .connected(deviceInfo: updatedInfo)
+            }
+            if let updatedRecording {
+                showToast(updatedRecording ? "Recording started" : "Camera in Standby")
+            } else {
+                showToast("Recording toggle sent")
+            }
+        } catch {
+            showToast(error.localizedDescription)
+        }
+    }
+
     func formatSDCard() async {
         guard let info = connectionState.activeDeviceInfo, info.capabilities.supportsFormatSD else {
             showToast("Not available on this firmware.")
@@ -333,7 +364,8 @@ final class AppStore {
             gatewayIP: gateway,
             localNetworkStatus: localNetworkStatus,
             activeInterface: interfaceLabel,
-            keepAliveSummary: keepAliveManager.statusSummary
+            keepAliveSummary: keepAliveManager.statusSummary,
+            includeRTSPProbes: true
         ) { [weak self] result in
             Task { @MainActor [weak self] in
                 self?.liveProbeResults.append(result)

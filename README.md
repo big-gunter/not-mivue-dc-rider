@@ -9,8 +9,8 @@ An open-source, Swift 6 / SwiftUI universal iPhone and iPad companion app for th
 - **Universal iPhone & iPad (iOS / iPadOS 26.0+):** Adaptive 3-tab shell (`Live View`, `Library`, `Camera`) using SwiftUI `.sidebarAdaptable` tabs, Dynamic Type support, and geometry-driven Portrait/Landscape layouts.
 - **Zero-Crop Live View (`Front | Rear | Dual`):** Always scales with `.aspectRatio(contentMode: .fit)` over `#000000` with `2 pt` `#1C1C1E` dual dividers—Top-and-Bottom in Portrait (`width <= height`) and Side-by-Side in Landscape (`width > height`). Includes `52×52 pt` roadside HUD buttons, tap-to-hide HUD, fullscreen immersion, and an animated synthetic **Demo Mode** stream for simulator/offline testing.
 - **Files-First Media Library (`On Camera` vs. `Saved in Files`):** Streams downloads via temporary `.part` staging files and moves them atomically into `Documents/Videos/`, `Documents/Events/`, and `Documents/Photos/` (`UIFileSharingEnabled` + `LSSupportsOpeningDocumentsInPlace`), making clips immediately visible in the Apple **Files** app and shareable via **AirDrop / Share Sheet**.
-- **Resilient Direct Wi-Fi & Keep-Alive Guard:** Inspects active Wi-Fi (`en0` via `getifaddrs`) to derive subnet gateways (`x.y.z.1`, `x.y.z.254`) alongside known dashcam IPs (`192.72.1.1`, `192.168.1.254`, `192.168.1.1`, `192.168.42.1`, `192.168.0.1`), schedules configurable keep-alive heartbeats (`10s / 15s / 30s`, default `15s`), and raises an `Idle Timeout Risk` alert if pings fail or `> 120s` pass before the camera's `180s` Wi-Fi auto-off.
-- **Honest Capability Discovery & Endpoint Probe:** Treats plain-text `"Document Not found"` responses (on HTTP `200` or `404`) as explicit unsupported firmware signals (`"Not available on this firmware"`) instead of crashing. Includes a non-destructive read-only `GET` **Connection Diagnostics & Endpoint Probe** with automatic privacy redaction.
+- **Resilient Direct Wi-Fi & Keep-Alive Guard:** Inspects active Wi-Fi (`en0` via `getifaddrs`) to derive subnet gateways (`x.y.z.1`, `x.y.z.254`) alongside verified AIT camera IP `192.168.0.1` and fallback candidates (`192.72.1.1`, `192.168.1.254`, `192.168.1.1`, `192.168.42.1`), schedules `15s` keep-alive heartbeats (`/cgi-bin/Config.cgi?action=get&property=status`, configurable `10s / 15s / 30s`), and raises an `Idle Timeout Risk` alert if pings fail or `> 120s` pass before the camera's `180s` Wi-Fi auto-off.
+- **AIT Protocol Client & Tolerant HTTP Transport:** Implements the verified MiVue Rider DC AIT CGI protocol (`Vendor.DeviceInfo.*`, `Camera.Menu.*` + dynamic `Camera.Menu.List.*`, paginated `dir`/`reardir` XML listing, `/mnt/mmc/...` streaming downloads, `TimeSettings`, `Video=record`, `AppExit`), using `LenientHTTPClient` (`NWConnection`) to tolerate firmware response quirks such as bare `writing settings to Flash` header lines and HTML/plain-text `"Document Not Found"` responses (`"Not available on this firmware"`). Includes non-destructive HTTP + RTSP port `554` **Endpoint Probes** with automatic `PrivacySanitizer` redaction.
 
 ### Directory Layout
 
@@ -21,15 +21,16 @@ An open-source, Swift 6 / SwiftUI universal iPhone and iPad companion app for th
 ├── NotMiVueDCRider/
 │   ├── Resources/
 │   │   ├── Assets.xcassets/           # Semantic Light/Dark color sets
-│   │   └── Info.plist                 # File sharing, Local Network prompt, ATS local HTTP exception
+│   │   └── Info.plist                 # File sharing, Local Network prompt, ATS local networking + 192.72.1.1 exception
 │   └── Sources/
 │       ├── App/                       # NotMiVueDCRiderApp, AppStore (@Observable)
 │       ├── DesignSystem/              # RiderColor, RiderFont, VideoHUDGlassModifier, ConnectionStatusPill, SettingIconTile
 │       ├── Models/                    # DashcamModels
-│       ├── Services/                  # GatewayDiscoveryService, HTTPResponseClassifier, ProtocolProbeService,
-│       │                              # FilesStorageService, KeepAliveManager, MockDashcamClient, LiveHTTPDashcamClient
+│       ├── Services/                  # GatewayDiscoveryService, LenientHTTPClient, AITProtocolParser,
+│       │                              # LiveHTTPDashcamClient, ProtocolProbeService, RTSPProbeClient,
+│       │                              # FilesStorageService, KeepAliveManager, MockDashcamClient
 │       └── Views/                     # RootShellView, LiveView, LibraryView, CameraView & diagnostic/queue sheets
-├── NotMiVueDCRiderTests/              # Unit tests for classifier, probe redaction, storage, keep-alive, gateway discovery
+├── NotMiVueDCRiderTests/              # Unit tests for AIT parser, live client, classifier, probe redaction, storage, keep-alive, gateway
 ├── docs/                              # UX_SPEC.md and UI_SPEC.md
 └── project.yml                        # XcodeGen specification
 ```

@@ -38,4 +38,8 @@ final class GatewayDiscoveryServiceTests: XCTestCase {
         XCTAssertTrue(ranked.contains("192.72.1.254"))
         XCTAssertEqual(Set(ranked).count, ranked.count)
     }
+
+    func testDefaultKnownGatewaysPrioritize19216801() {
+        XCTAssertEqual(GatewayDiscoveryService.knownDashcamGateways.first, "192.168.0.1")
+    }
 }

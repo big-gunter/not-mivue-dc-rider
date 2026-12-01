@@ -153,6 +153,41 @@ struct DashcamDeviceInfo: Equatable, Sendable {
     let sdCardStorage: SDCardStorageInfo?
     let capabilities: DashcamCapabilities
     let isDemoMode: Bool
+    var platform: String?
+    var batteryStage: String?
+    var externalPower: Bool?
+    var previewMode: String?
+    var capabilityFlags: [String: String]
+
+    init(
+        model: String,
+        firmwareVersion: String,
+        gatewayIP: String,
+        ssidDisplay: String,
+        isRecording: Bool?,
+        sdCardStorage: SDCardStorageInfo?,
+        capabilities: DashcamCapabilities,
+        isDemoMode: Bool,
+        platform: String? = nil,
+        batteryStage: String? = nil,
+        externalPower: Bool? = nil,
+        previewMode: String? = nil,
+        capabilityFlags: [String: String] = [:]
+    ) {
+        self.model = model
+        self.firmwareVersion = firmwareVersion
+        self.gatewayIP = gatewayIP
+        self.ssidDisplay = ssidDisplay
+        self.isRecording = isRecording
+        self.sdCardStorage = sdCardStorage
+        self.capabilities = capabilities
+        self.isDemoMode = isDemoMode
+        self.platform = platform
+        self.batteryStage = batteryStage
+        self.externalPower = externalPower
+        self.previewMode = previewMode
+        self.capabilityFlags = capabilityFlags
+    }
 
     static let demoPreview = DashcamDeviceInfo(
         model: "MiVue Rider DC Pro",
@@ -166,7 +201,11 @@ struct DashcamDeviceInfo: Equatable, Sendable {
             eventsBytes: 8_400_000_000
         ),
         capabilities: .fullDemo,
-        isDemoMode: true
+        isDemoMode: true,
+        platform: "AIT (Demo)",
+        batteryStage: "Full",
+        externalPower: true,
+        previewMode: "Videomode"
     )
 }
 

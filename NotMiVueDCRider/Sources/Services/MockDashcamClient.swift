@@ -5,6 +5,7 @@ actor MockDashcamClient: DashcamClientProtocol {
     private var settings: [CameraSetting]
     private var mediaItems: [MediaItem]
     private var isConnected = false
+    private var isRecording = true
     private var gatewayIP = "192.72.1.1"
 
     init() {
@@ -51,7 +52,7 @@ actor MockDashcamClient: DashcamClientProtocol {
     func downloadMedia(
         _ item: MediaItem,
         to stagedURL: URL,
-        progress: @Sendable (Double, Double) -> Void
+        progress: @escaping @Sendable (Double, Double) -> Void
     ) async throws {
         guard isConnected else { throw DashcamServiceError.networkUnreachable }
 
@@ -141,6 +142,13 @@ actor MockDashcamClient: DashcamClientProtocol {
     func syncClock(to date: Date) async throws {
         guard isConnected else { throw DashcamServiceError.networkUnreachable }
         try await Task.sleep(for: .milliseconds(140))
+    }
+
+    func toggleRecording() async throws -> Bool? {
+        guard isConnected else { throw DashcamServiceError.networkUnreachable }
+        try await Task.sleep(for: .milliseconds(140))
+        isRecording.toggle()
+        return isRecording
     }
 
     func formatSDCard() async throws {

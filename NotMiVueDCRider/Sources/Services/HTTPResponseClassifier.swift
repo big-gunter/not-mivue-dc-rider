@@ -76,13 +76,18 @@ enum HTTPResponseClassifier {
         )
     }
 
-    /// Detects plain-text `"Document Not found"` returned by dashcams on HTTP 200 or 404.
+    /// Detects plain-text or HTML `"Document Not Found"` returned by dashcams on HTTP 200 or 404.
     static func isDocumentNotFoundPayload(_ trimmedText: String) -> Bool {
         let normalized = trimmedText
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .trimmingCharacters(in: CharacterSet(charactersIn: ".!"))
             .lowercased()
-        return normalized == "document not found"
+        if normalized == "document not found" {
+            return true
+        }
+        return normalized.contains("<h1>document not found</h1>")
+            || (normalized.contains("document not found") && normalized.contains("<html"))
+            || (normalized.contains("document not found") && normalized.contains("<body>"))
     }
 
     private static func detectTextPayloadKind(_ trimmed: String, contentType: String) -> HTTPPayloadKind {

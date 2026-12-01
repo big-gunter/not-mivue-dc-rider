@@ -1,145 +1,256 @@
 import Foundation
 
-/// Live HTTP port 80 dashcam client using `HTTPResponseClassifier` for honest firmware capability discovery.
+/// Live AIT-platform MiVue Rider DC Pro HTTP port 80 client backed by `LenientHTTPClient`.
 actor LiveHTTPDashcamClient: DashcamClientProtocol {
-    private let urlSession: URLSession
-    private var gatewayIP: String = "192.72.1.1"
-    private var capabilities: DashcamCapabilities = .conservative
+    private static let handshakePath =
+        "/cgi-bin/Config.cgi?action=get" +
+        "&property=Vendor.DeviceInfo.*" +
+        "&property=Camera.Menu.*" +
+        "&property=Camera.Preview.MJPEG.status.record" +
+        "&property=Net.WIFI_AP.*"
 
-    init(urlSession: URLSession = .shared) {
-        self.urlSession = urlSession
+    private static let directoryPageSize = 16
+    private static let maxDirectoryPages = 100
+
+    private let httpClient: HTTPTransportClient
+    private var gatewayIP: String = "192.168.0.1"
+    private var cachedProperties: [String: String] = [:]
+    private var cachedSettings: [CameraSetting] = []
+    private var cachedDeviceInfo: DashcamDeviceInfo?
+
+    init(httpClient: HTTPTransportClient = LenientHTTPClient()) {
+        self.httpClient = httpClient
     }
 
     func connect(gatewayIP: String) async throws -> DashcamDeviceInfo {
         self.gatewayIP = gatewayIP
-        guard let rootURL = URL(string: "http://\(gatewayIP)/") else {
-            throw DashcamServiceError.networkUnreachable
-        }
-
-        var request = URLRequest(url: rootURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 4.0)
-        request.httpMethod = "GET"
-
-        let (data, response): (Data, URLResponse)
-        do {
-            (data, response) = try await urlSession.data(for: request)
-        } catch let nsError as NSError {
-            if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorTimedOut {
-                throw DashcamServiceError.timeout
-            }
-            if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorNotConnectedToInternet {
-                throw DashcamServiceError.networkUnreachable
-            }
-            throw DashcamServiceError.networkUnreachable
-        }
-
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw DashcamServiceError.invalidResponse
-        }
-
-        let classification = HTTPResponseClassifier.classify(
-            statusCode: httpResponse.statusCode,
-            data: data,
-            contentType: httpResponse.value(forHTTPHeaderField: "Content-Type"),
-            endpoint: "/"
+        let response = try await httpClient.get(
+            host: gatewayIP,
+            port: 80,
+            pathAndQuery: Self.handshakePath,
+            timeout: 4.0
         )
 
-        if classification.statusCode >= 500 {
-            throw DashcamServiceError.httpError(statusCode: classification.statusCode)
+        if response.statusCode >= 500 {
+            throw DashcamServiceError.httpError(statusCode: response.statusCode)
         }
 
-        // Probe read-only config endpoint cleanly to detect `"Document Not found"` firmware limits.
-        let supportsConfigRead = await probeEndpointExists("/cgi-bin/Config.cgi?action=get&property=*")
-        capabilities = DashcamCapabilities(
-            supportsDualStream: true,
-            supportsSnapshot: false,
-            supportsEventLock: false,
-            supportsRecordingStatus: false,
-            supportsSettingsWrite: supportsConfigRead,
-            supportsFormatSD: false,
-            supportsClockSync: supportsConfigRead
-        )
+        switch AITProtocolParser.parseCGIResponse(response.body) {
+        case .ok(let properties, _):
+            cachedProperties = properties
+            cachedSettings = AITProtocolParser.parseMenuSettings(properties: properties)
+            let deviceInfo = AITProtocolParser.parseDeviceInfo(properties: properties, gatewayIP: gatewayIP)
+            cachedDeviceInfo = deviceInfo
+            return deviceInfo
 
-        return DashcamDeviceInfo(
-            model: "MiVue Rider DC Pro",
-            firmwareVersion: "Detected via HTTP :80",
-            gatewayIP: gatewayIP,
-            ssidDisplay: "MiVue_[REDACTED]",
-            isRecording: nil,
-            sdCardStorage: nil,
-            capabilities: capabilities,
-            isDemoMode: false
+        case .documentNotFound:
+            throw DashcamServiceError.documentNotFound(endpoint: Self.handshakePath)
+
+        case .errorCode(let code, _):
+            throw DashcamServiceError.httpError(statusCode: code)
+
+        case .unrecognized:
+            // Non-AIT fallback check: if HTTP 200 responded, treat conservatively without fabricating settings.
+            guard (200..<400).contains(response.statusCode) else {
+                throw DashcamServiceError.httpError(statusCode: response.statusCode)
+            }
+            let fallback = DashcamDeviceInfo(
+                model: "MiVue Rider DC Pro",
+                firmwareVersion: "Detected via HTTP :80",
+                gatewayIP: gatewayIP,
+                ssidDisplay: "MiVue_[REDACTED]",
+                isRecording: nil,
+                sdCardStorage: nil,
+                capabilities: .conservative,
+                isDemoMode: false
+            )
+            cachedDeviceInfo = fallback
+            cachedSettings = []
+            return fallback
+        }
+    }
+
+    func disconnect() async {
+        _ = try? await httpClient.get(
+            host: gatewayIP,
+            port: 80,
+            pathAndQuery: "/cgi-bin/Config.cgi?action=set&property=AppExit&value=YES",
+            timeout: 2.0
         )
     }
 
-    func disconnect() async {}
-
     func sendKeepAlive() async throws -> TimeInterval {
-        guard let url = URL(string: "http://\(gatewayIP)/") else {
-            throw DashcamServiceError.networkUnreachable
-        }
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 3.0)
-        request.httpMethod = "GET"
-
         let start = ContinuousClock.now
-        let (_, response) = try await urlSession.data(for: request)
-        guard let http = response as? HTTPURLResponse, (100...499).contains(http.statusCode) else {
-            throw DashcamServiceError.invalidResponse
+        let response = try await httpClient.get(
+            host: gatewayIP,
+            port: 80,
+            pathAndQuery: "/cgi-bin/Config.cgi?action=get&property=status",
+            timeout: 3.0
+        )
+
+        guard (200..<400).contains(response.statusCode) else {
+            throw DashcamServiceError.httpError(statusCode: response.statusCode)
         }
+
+        if case .errorCode(let code, _) = AITProtocolParser.parseCGIResponse(response.body) {
+            throw DashcamServiceError.httpError(statusCode: code)
+        }
+
         let elapsed = ContinuousClock.now - start
-        return Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
+        return max(0.001, Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18)
     }
 
     func fetchMediaList() async throws -> [MediaItem] {
-        // Real camera file listing parser will be wired after live Endpoint Probe confirmation.
-        // Never fabricate clips on real hardware.
-        []
+        let queries: [(action: String, property: String)] = [
+            ("dir", "Video"),
+            ("reardir", "Video"),
+            ("dir", "Event"),
+            ("reardir", "Event"),
+            ("dir", "Photo"),
+            ("reardir", "Photo"),
+            ("dir", "Triplapse"),
+            ("reardir", "Triplapse")
+        ]
+
+        var collected: [MediaItem] = []
+        var seenPaths = Set<String>()
+
+        for query in queries {
+            var offset = 0
+            for _ in 0..<Self.maxDirectoryPages {
+                let path = "/cgi-bin/Config.cgi?action=\(query.action)&property=\(query.property)" +
+                    "&count=\(Self.directoryPageSize)&format=all&from=\(offset)&backward="
+
+                let response: LenientHTTPResponse
+                do {
+                    response = try await httpClient.get(
+                        host: gatewayIP,
+                        port: 80,
+                        pathAndQuery: path,
+                        timeout: 5.0
+                    )
+                } catch {
+                    break
+                }
+
+                if response.statusCode == 404 || response.statusCode >= 500 {
+                    break
+                }
+
+                let classification = HTTPResponseClassifier.classify(
+                    statusCode: response.statusCode,
+                    data: response.body,
+                    contentType: response.head.headerValue(for: "Content-Type"),
+                    endpoint: path
+                )
+                if classification.isCapabilityUnsupported {
+                    break
+                }
+
+                if case .errorCode = AITProtocolParser.parseCGIResponse(response.body) {
+                    break
+                }
+
+                let pageItems = AITProtocolParser.parseMediaDirectoryXML(response.body, gatewayIP: gatewayIP)
+                var addedOnPage = 0
+                for item in pageItems {
+                    let dedupKey = item.remoteURL?.path ?? item.filename
+                    if seenPaths.insert(dedupKey).inserted {
+                        collected.append(item)
+                        addedOnPage += 1
+                    }
+                }
+
+                if pageItems.count < Self.directoryPageSize || addedOnPage == 0 {
+                    break
+                }
+                offset += Self.directoryPageSize
+            }
+        }
+
+        return collected.sorted { $0.createdAt > $1.createdAt }
     }
 
     func downloadMedia(
         _ item: MediaItem,
         to stagedURL: URL,
-        progress: @Sendable (Double, Double) -> Void
+        progress: @escaping @Sendable (Double, Double) -> Void
     ) async throws {
         guard let remoteURL = item.remoteURL else {
             throw DashcamServiceError.documentNotFound(endpoint: item.filename)
         }
 
-        let (tempDownloadURL, response) = try await urlSession.download(from: remoteURL)
-        guard let http = response as? HTTPURLResponse else {
-            throw DashcamServiceError.invalidResponse
-        }
-
-        if http.statusCode == 404 {
-            throw DashcamServiceError.documentNotFound(endpoint: remoteURL.path)
-        }
-        guard (200..<300).contains(http.statusCode) else {
-            throw DashcamServiceError.httpError(statusCode: http.statusCode)
-        }
-
-        if FileManager.default.fileExists(atPath: stagedURL.path) {
-            try FileManager.default.removeItem(at: stagedURL)
-        }
-        try FileManager.default.moveItem(at: tempDownloadURL, to: stagedURL)
-        progress(1.0, 0)
+        let encodedPath = remoteURL.path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed)
+            ?? remoteURL.path
+        _ = try await httpClient.downloadToFile(
+            target: HTTPRequestTarget(host: gatewayIP, port: 80, pathAndQuery: encodedPath, timeout: 30.0),
+            destinationURL: stagedURL,
+            progress: progress
+        )
     }
 
     func fetchSettings() async throws -> [CameraSetting] {
-        [
-            CameraSetting(
-                id: "firmware_probe_pending",
-                group: .wifiSystem,
-                title: "Camera Settings Schema",
-                subtitle: "Run Endpoint Probe in Diagnostics to map firmware parameters",
-                systemImage: "terminal.fill",
-                kind: .info(value: "Probe Required"),
-                availability: .unsupported(reason: "Not available on this firmware"),
-                warningNote: nil
-            )
-        ]
+        if !cachedSettings.isEmpty {
+            return cachedSettings
+        }
+        _ = try await connect(gatewayIP: gatewayIP)
+        return cachedSettings
     }
 
     func updateSetting(_ settingID: String, value: String) async throws -> CameraSetting {
-        throw DashcamServiceError.documentNotFound(endpoint: settingID)
+        guard let index = cachedSettings.firstIndex(where: { $0.id == settingID }) else {
+            throw DashcamServiceError.documentNotFound(endpoint: settingID)
+        }
+
+        var updated = cachedSettings[index]
+        let wireValue = normalizeWireValue(value, for: updated)
+        let encodedValue = wireValue.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? wireValue
+
+        let primaryPath = "/cgi-bin/Config.cgi?action=set&property=\(settingID)&value=\(encodedValue)"
+        var response = try await httpClient.get(
+            host: gatewayIP,
+            port: 80,
+            pathAndQuery: primaryPath,
+            timeout: 5.0
+        )
+
+        var parsed = AITProtocolParser.parseCGIResponse(response.body)
+        if case .errorCode(let code, _) = parsed, code == 703 {
+            let fallbackPath = "/cgi-bin/Config.cgi?action=set&property=Camera.Menu.\(settingID)&value=\(encodedValue)"
+            response = try await httpClient.get(
+                host: gatewayIP,
+                port: 80,
+                pathAndQuery: fallbackPath,
+                timeout: 5.0
+            )
+            parsed = AITProtocolParser.parseCGIResponse(response.body)
+        }
+
+        switch parsed {
+        case .ok:
+            switch updated.kind {
+            case .toggle:
+                updated.kind = .toggle(isOn: wireValue.uppercased() == "ON")
+            case .picker(let options, _):
+                updated.kind = .picker(options: options, selected: wireValue)
+            case .info:
+                break
+            }
+            cachedSettings[index] = updated
+            return updated
+
+        case .documentNotFound:
+            throw DashcamServiceError.documentNotFound(endpoint: settingID)
+
+        case .errorCode(let code, let message):
+            throw DashcamServiceError.storageFailure("Camera rejected setting (\(code)): \(message)")
+
+        case .unrecognized:
+            guard (200..<300).contains(response.statusCode) else {
+                throw DashcamServiceError.httpError(statusCode: response.statusCode)
+            }
+            return updated
+        }
     }
 
     func captureSnapshot() async throws -> MediaItem {
@@ -151,30 +262,69 @@ actor LiveHTTPDashcamClient: DashcamClientProtocol {
     }
 
     func syncClock(to date: Date) async throws {
-        throw DashcamServiceError.documentNotFound(endpoint: "sync_clock")
+        let formatted = AITProtocolParser.formatTimeSettingsValue(for: date)
+        let path = "/cgi-bin/Config.cgi?action=set&property=TimeSettings&value=\(formatted)"
+        let response = try await httpClient.get(host: gatewayIP, port: 80, pathAndQuery: path, timeout: 4.0)
+
+        switch AITProtocolParser.parseCGIResponse(response.body) {
+        case .ok:
+            return
+        case .documentNotFound:
+            throw DashcamServiceError.documentNotFound(endpoint: "TimeSettings")
+        case .errorCode(let code, let message):
+            throw DashcamServiceError.storageFailure("Clock sync failed (\(code)): \(message)")
+        case .unrecognized:
+            guard (200..<300).contains(response.statusCode) else {
+                throw DashcamServiceError.httpError(statusCode: response.statusCode)
+            }
+        }
+    }
+
+    func toggleRecording() async throws -> Bool? {
+        let path = "/cgi-bin/Config.cgi?action=set&property=Video&value=record"
+        let response = try await httpClient.get(host: gatewayIP, port: 80, pathAndQuery: path, timeout: 4.0)
+        switch AITProtocolParser.parseCGIResponse(response.body) {
+        case .ok:
+            break
+        case .documentNotFound:
+            throw DashcamServiceError.documentNotFound(endpoint: "Video")
+        case .errorCode(let code, let message):
+            throw DashcamServiceError.storageFailure("Record toggle failed (\(code)): \(message)")
+        case .unrecognized:
+            guard (200..<300).contains(response.statusCode) else {
+                throw DashcamServiceError.httpError(statusCode: response.statusCode)
+            }
+        }
+
+        let statusResponse = try await httpClient.get(
+            host: gatewayIP,
+            port: 80,
+            pathAndQuery: "/cgi-bin/Config.cgi?action=get&property=Camera.Preview.MJPEG.status.record",
+            timeout: 3.0
+        )
+        if case .ok(let props, _) = AITProtocolParser.parseCGIResponse(statusResponse.body),
+           let raw = props.values.first?.lowercased() {
+            if raw == "recording" { return true }
+            if raw == "standby" || raw == "idle" || raw == "stop" { return false }
+        }
+        return nil
     }
 
     func formatSDCard() async throws {
         throw DashcamServiceError.documentNotFound(endpoint: "format_sd")
     }
 
-    private func probeEndpointExists(_ path: String) async -> Bool {
-        guard let url = URL(string: "http://\(gatewayIP)\(path)") else { return false }
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 2.5)
-        request.httpMethod = "GET"
+    // MARK: - Helpers
 
-        do {
-            let (data, response) = try await urlSession.data(for: request)
-            guard let http = response as? HTTPURLResponse else { return false }
-            let classification = HTTPResponseClassifier.classify(
-                statusCode: http.statusCode,
-                data: data,
-                contentType: http.value(forHTTPHeaderField: "Content-Type"),
-                endpoint: path
-            )
-            return http.statusCode == 200 && !classification.isCapabilityUnsupported
-        } catch {
-            return false
+    private func normalizeWireValue(_ value: String, for setting: CameraSetting) -> String {
+        if case .toggle = setting.kind {
+            if value == "true" || value == "1" || value.uppercased() == "ON" {
+                return "ON"
+            }
+            if value == "false" || value == "0" || value.uppercased() == "OFF" {
+                return "OFF"
+            }
         }
+        return value
     }
 }

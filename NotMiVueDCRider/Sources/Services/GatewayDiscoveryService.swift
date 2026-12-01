@@ -19,13 +19,13 @@ protocol GatewayDiscoveryProviding: Sendable {
 
 /// Inspects active Wi-Fi interface (`en0`) via `getifaddrs` and ranks candidate dashcam gateway IPs.
 final class GatewayDiscoveryService: GatewayDiscoveryProviding, @unchecked Sendable {
-    /// Known default gateway IPs commonly used by Novatek/Mio/MiVue dashcams.
+    /// Known default gateway IPs commonly used by AIT/MiVue/Novatek dashcams (`192.168.0.1` prioritized).
     static let knownDashcamGateways: [String] = [
-        "192.72.1.1",
+        "192.168.0.1",
         "192.168.1.254",
         "192.168.1.1",
         "192.168.42.1",
-        "192.168.0.1"
+        "192.72.1.1"
     ]
 
     private let urlSession: URLSession

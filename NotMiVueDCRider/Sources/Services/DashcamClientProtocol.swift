@@ -9,12 +9,13 @@ protocol DashcamClientProtocol: Sendable {
     func downloadMedia(
         _ item: MediaItem,
         to stagedURL: URL,
-        progress: @Sendable (Double, Double) -> Void
+        progress: @escaping @Sendable (Double, Double) -> Void
     ) async throws
     func fetchSettings() async throws -> [CameraSetting]
     func updateSetting(_ settingID: String, value: String) async throws -> CameraSetting
     func captureSnapshot() async throws -> MediaItem
     func lockCurrentEvent() async throws
     func syncClock(to date: Date) async throws
+    func toggleRecording() async throws -> Bool?
     func formatSDCard() async throws
 }

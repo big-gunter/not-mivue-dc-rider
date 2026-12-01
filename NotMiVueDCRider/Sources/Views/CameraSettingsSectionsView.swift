@@ -108,6 +108,37 @@ struct CameraSettingsSectionsView: View {
                 .font(RiderFont.telemetrySM)
                 .textSelection(.enabled)
         }
+
+        if let platform = info.platform {
+            LabeledContent("Platform") {
+                Text(platform)
+                    .font(RiderFont.telemetrySM)
+            }
+        }
+
+        if let batteryStage = info.batteryStage {
+            LabeledContent("Power / Battery") {
+                let ext = info.externalPower == true ? "External + " : ""
+                Text("\(ext)\(batteryStage)")
+                    .font(RiderFont.telemetrySM)
+            }
+        }
+
+        if let isRecording = info.isRecording {
+            Button {
+                Task { await store.toggleCameraRecording() }
+            } label: {
+                HStack {
+                    SettingIconTile(
+                        systemName: isRecording ? "stop.circle.fill" : "record.circle.fill",
+                        tint: isRecording ? RiderColor.statusError : RiderColor.statusLive
+                    )
+                    Text(isRecording ? "Pause Recording (Standby)" : "Start Recording")
+                        .foregroundStyle(RiderColor.textPrimary)
+                }
+                .frame(minHeight: RiderSpacing.minTap)
+            }
+        }
     }
 
     @ViewBuilder

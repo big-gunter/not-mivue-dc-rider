@@ -1,8 +1,30 @@
+import AVFoundation
 import SwiftUI
+import UIKit
 
-/// Thumbnail preview for a video clip or snapshot, gracefully degrading without memory bloat.
+/// Bounded in-memory thumbnail cache for downloaded local videos and photos.
+final class MediaThumbnailCache: @unchecked Sendable {
+    static let shared = MediaThumbnailCache()
+    private let cache = NSCache<NSString, UIImage>()
+
+    private init() {
+        cache.countLimit = 80
+    }
+
+    func image(for key: String) -> UIImage? {
+        cache.object(forKey: key as NSString)
+    }
+
+    func store(_ image: UIImage, for key: String) {
+        cache.setObject(image, forKey: key as NSString)
+    }
+}
+
+/// Thumbnail preview for a video clip or snapshot, generating local frames via `AVAssetImageGenerator` when saved.
 struct MediaThumbnailView: View {
     let item: MediaItem
+
+    @State private var thumbnailImage: UIImage?
 
     var body: some View {
         ZStack {
@@ -15,9 +37,15 @@ struct MediaThumbnailView: View {
                 endPoint: .bottomTrailing
             )
 
-            Image(systemName: item.isVideo ? "film" : "photo")
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(item.channel == .front ? RiderColor.camFront : RiderColor.camRear)
+            if let thumbnailImage {
+                Image(uiImage: thumbnailImage)
+                    .resizable()
+                    .scaledToFit()
+            } else {
+                Image(systemName: item.isVideo ? "film" : "photo")
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(item.channel == .front ? RiderColor.camFront : RiderColor.camRear)
+            }
 
             if let duration = item.formattedDuration {
                 VStack {
@@ -37,6 +65,42 @@ struct MediaThumbnailView: View {
         }
         .aspectRatio(16.0 / 9.0, contentMode: .fit)
         .background(RiderColor.bgViewport)
+        .task(id: item.localFileURL) {
+            await loadLocalThumbnailIfAvailable()
+        }
+    }
+
+    private func loadLocalThumbnailIfAvailable() async {
+        guard let localURL = item.localFileURL else {
+            thumbnailImage = nil
+            return
+        }
+        let cacheKey = localURL.path
+        if let cached = MediaThumbnailCache.shared.image(for: cacheKey) {
+            thumbnailImage = cached
+            return
+        }
+
+        let isVideo = item.isVideo
+        let generated: UIImage? = await Task.detached(priority: .utility) {
+            if !isVideo {
+                return UIImage(contentsOfFile: localURL.path)
+            }
+            let asset = AVURLAsset(url: localURL)
+            let generator = AVAssetImageGenerator(asset: asset)
+            generator.appliesPreferredTrackTransform = true
+            generator.maximumSize = CGSize(width: 480, height: 270)
+            let targetTime = CMTime(seconds: 0.5, preferredTimescale: 600)
+            guard let result = try? await generator.image(at: targetTime) else {
+                return nil
+            }
+            return UIImage(cgImage: result.image)
+        }.value
+
+        if let generated {
+            MediaThumbnailCache.shared.store(generated, for: cacheKey)
+            thumbnailImage = generated
+        }
     }
 }
 
