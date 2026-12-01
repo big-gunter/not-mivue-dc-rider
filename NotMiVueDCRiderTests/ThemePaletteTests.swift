@@ -5,11 +5,23 @@ import XCTest
 @testable import NotMiVueDCRider
 
 final class ThemePaletteTests: XCTestCase {
-    func testAllSixThemesAndPreferredColorSchemes() {
-        XCTAssertEqual(AppTheme.allCases.count, 6)
+    func testAllElevenThemesAndPreferredColorSchemes() {
+        XCTAssertEqual(AppTheme.allCases.count, 11)
         XCTAssertEqual(
             AppTheme.allCases,
-            [.systemDefault, .darkGreen, .solarizedDark, .solarizedLight, .red, .race]
+            [
+                .systemDefault,
+                .darkGreen,
+                .solarizedDark,
+                .solarizedLight,
+                .red,
+                .race,
+                .deepHorizon,
+                .titanium,
+                .twilightTouring,
+                .nordicTwilight,
+                .cobaltAudit
+            ]
         )
 
         XCTAssertNil(AppTheme.systemDefault.preferredColorScheme)
@@ -18,15 +30,20 @@ final class ThemePaletteTests: XCTestCase {
         XCTAssertEqual(AppTheme.solarizedLight.preferredColorScheme, .light)
         XCTAssertNil(AppTheme.red.preferredColorScheme)
         XCTAssertEqual(AppTheme.race.preferredColorScheme, .dark)
+        XCTAssertEqual(AppTheme.deepHorizon.preferredColorScheme, .dark)
+        XCTAssertEqual(AppTheme.titanium.preferredColorScheme, .dark)
+        XCTAssertEqual(AppTheme.twilightTouring.preferredColorScheme, .dark)
+        XCTAssertEqual(AppTheme.nordicTwilight.preferredColorScheme, .dark)
+        XCTAssertEqual(AppTheme.cobaltAudit.preferredColorScheme, .light)
     }
 
-    func testAllEightPaletteVariantsMeetWCAGAAContrast() {
+    func testAllThirteenPaletteVariantsMeetWCAGAAContrast() {
         let allVariants = AppTheme.allCases.flatMap { theme in
             theme.allPalettes.enumerated().map { index, palette in
                 (label: "\(theme.displayName)[\(index)]", palette: palette)
             }
         }
-        XCTAssertEqual(allVariants.count, 8)
+        XCTAssertEqual(allVariants.count, 13)
 
         let minimumRatio = 4.5
         for variant in allVariants {

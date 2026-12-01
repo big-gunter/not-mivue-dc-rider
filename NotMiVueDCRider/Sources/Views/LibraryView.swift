@@ -369,12 +369,12 @@ struct LibraryView: View {
     }
 }
 
-private struct ShareableURLItem: Identifiable {
+struct ShareableURLItem: Identifiable {
     let id = UUID()
     let url: URL
 }
 
-private struct ShareSheetActivityView: UIViewControllerRepresentable {
+struct ShareSheetActivityView: UIViewControllerRepresentable {
     let activityItems: [Any]
 
     func makeUIViewController(context: Context) -> UIActivityViewController {

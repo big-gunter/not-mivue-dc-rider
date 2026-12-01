@@ -59,7 +59,7 @@ struct ThemePalette: Equatable, Sendable {
     let statusError: ThemeHexColor
 }
 
-/// Six custom color themes selectable live without interrupting streams, downloads, or keep-alive.
+/// Eleven custom color themes selectable live without interrupting streams, downloads, or keep-alive.
 enum AppTheme: String, CaseIterable, Identifiable, Sendable {
     case systemDefault
     case darkGreen
@@ -67,6 +67,11 @@ enum AppTheme: String, CaseIterable, Identifiable, Sendable {
     case solarizedLight
     case red
     case race
+    case deepHorizon
+    case titanium
+    case twilightTouring
+    case nordicTwilight
+    case cobaltAudit
 
     var id: String { rawValue }
 
@@ -78,6 +83,11 @@ enum AppTheme: String, CaseIterable, Identifiable, Sendable {
         case .solarizedLight: return "Solarized Light"
         case .red: return "Red"
         case .race: return "Race"
+        case .deepHorizon: return "Deep Horizon"
+        case .titanium: return "Titanium"
+        case .twilightTouring: return "Twilight Touring"
+        case .nordicTwilight: return "Nordic Twilight"
+        case .cobaltAudit: return "Cobalt Audit"
         }
     }
 
@@ -89,6 +99,11 @@ enum AppTheme: String, CaseIterable, Identifiable, Sendable {
         case .solarizedLight: return "Warm Parchment • Cobalt Blue"
         case .red: return "Adaptive Crimson • Light & Dark"
         case .race: return "Carbon • Deep Red • Silver"
+        case .deepHorizon: return "Lead Orchestrator • Midnight & Hydrogen Cyan"
+        case .titanium: return "Apple Engineer • Grade 5 Titanium & Blue"
+        case .twilightTouring: return "UX Engineer • Dusk Slate & High-Vis Amber"
+        case .nordicTwilight: return "UI Engineer • Matte Indigo & Glacier Teal"
+        case .cobaltAudit: return "QA Agent • Lab Slate & Precision Cobalt"
         }
     }
 
@@ -96,29 +111,36 @@ enum AppTheme: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .systemDefault, .red:
             return nil
-        case .darkGreen, .solarizedDark, .race:
+        case .darkGreen, .solarizedDark, .race, .deepHorizon, .titanium, .twilightTouring, .nordicTwilight:
             return .dark
-        case .solarizedLight:
+        case .solarizedLight, .cobaltAudit:
             return .light
         }
     }
 
     func palette(for style: UIUserInterfaceStyle) -> ThemePalette {
+        if let fixed = Self.fixedPalettes[self] {
+            return fixed
+        }
         switch self {
-        case .systemDefault:
-            return style == .dark ? Self.defaultDark : Self.defaultLight
-        case .darkGreen:
-            return Self.darkGreenPalette
-        case .solarizedDark:
-            return Self.solarizedDarkPalette
-        case .solarizedLight:
-            return Self.solarizedLightPalette
         case .red:
             return style == .dark ? Self.redDark : Self.redLight
-        case .race:
-            return Self.racePalette
+        default:
+            return style == .dark ? Self.defaultDark : Self.defaultLight
         }
     }
+
+    private static let fixedPalettes: [AppTheme: ThemePalette] = [
+        .darkGreen: darkGreenPalette,
+        .solarizedDark: solarizedDarkPalette,
+        .solarizedLight: solarizedLightPalette,
+        .race: racePalette,
+        .deepHorizon: deepHorizonPalette,
+        .titanium: titaniumPalette,
+        .twilightTouring: twilightTouringPalette,
+        .nordicTwilight: nordicTwilightPalette,
+        .cobaltAudit: cobaltAuditPalette
+    ]
 
     /// All distinct appearance palettes belonging to this theme (both Light & Dark for adaptive themes).
     var allPalettes: [ThemePalette] {
@@ -127,7 +149,8 @@ enum AppTheme: String, CaseIterable, Identifiable, Sendable {
             return [Self.defaultLight, Self.defaultDark]
         case .red:
             return [Self.redLight, Self.redDark]
-        case .darkGreen, .solarizedDark, .solarizedLight, .race:
+        case .darkGreen, .solarizedDark, .solarizedLight, .race,
+             .deepHorizon, .titanium, .twilightTouring, .nordicTwilight, .cobaltAudit:
             return [palette(for: preferredColorScheme == .light ? .light : .dark)]
         }
     }
@@ -268,6 +291,91 @@ enum AppTheme: String, CaseIterable, Identifiable, Sendable {
         statusLive: ThemeHexColor(hex: 0x34D399),
         statusWarning: ThemeHexColor(hex: 0xFBBF24),
         statusError: ThemeHexColor(hex: 0xFB7185)
+    )
+
+    private static let deepHorizonPalette = ThemePalette(
+        bgPrimary: ThemeHexColor(hex: 0x060A12),
+        bgGrouped: ThemeHexColor(hex: 0x030509),
+        surfaceCard: ThemeHexColor(hex: 0x0E1524),
+        surfaceElevated: ThemeHexColor(hex: 0x152036),
+        surfaceStroke: ThemeHexColor(hex: 0x233454),
+        textPrimary: ThemeHexColor(hex: 0xE8F1FF),
+        textSecondary: ThemeHexColor(hex: 0x94A9C9),
+        accentPrimary: ThemeHexColor(hex: 0x22D3EE),
+        onAccent: ThemeHexColor(hex: 0x041018),
+        camFront: ThemeHexColor(hex: 0x38BDF8),
+        camRear: ThemeHexColor(hex: 0xC084FC),
+        statusLive: ThemeHexColor(hex: 0x34D399),
+        statusWarning: ThemeHexColor(hex: 0xFBBF24),
+        statusError: ThemeHexColor(hex: 0xFB7185)
+    )
+
+    private static let titaniumPalette = ThemePalette(
+        bgPrimary: ThemeHexColor(hex: 0x111317),
+        bgGrouped: ThemeHexColor(hex: 0x090B0E),
+        surfaceCard: ThemeHexColor(hex: 0x1A1D24),
+        surfaceElevated: ThemeHexColor(hex: 0x242832),
+        surfaceStroke: ThemeHexColor(hex: 0x363C4A),
+        textPrimary: ThemeHexColor(hex: 0xF2F4F8),
+        textSecondary: ThemeHexColor(hex: 0xB2BAC9),
+        accentPrimary: ThemeHexColor(hex: 0x409CFF),
+        onAccent: ThemeHexColor(hex: 0x090B0E),
+        camFront: ThemeHexColor(hex: 0x5AC8FA),
+        camRear: ThemeHexColor(hex: 0xBF94FF),
+        statusLive: ThemeHexColor(hex: 0x32D74B),
+        statusWarning: ThemeHexColor(hex: 0xFFD60A),
+        statusError: ThemeHexColor(hex: 0xFF6961)
+    )
+
+    private static let twilightTouringPalette = ThemePalette(
+        bgPrimary: ThemeHexColor(hex: 0x0C111B),
+        bgGrouped: ThemeHexColor(hex: 0x06090F),
+        surfaceCard: ThemeHexColor(hex: 0x141C2B),
+        surfaceElevated: ThemeHexColor(hex: 0x1C273B),
+        surfaceStroke: ThemeHexColor(hex: 0x2B3B57),
+        textPrimary: ThemeHexColor(hex: 0xF1F5F9),
+        textSecondary: ThemeHexColor(hex: 0x9FB0C7),
+        accentPrimary: ThemeHexColor(hex: 0xF59E0B),
+        onAccent: ThemeHexColor(hex: 0x090D16),
+        camFront: ThemeHexColor(hex: 0x38BDF8),
+        camRear: ThemeHexColor(hex: 0xC084FC),
+        statusLive: ThemeHexColor(hex: 0x34D399),
+        statusWarning: ThemeHexColor(hex: 0xFBBF24),
+        statusError: ThemeHexColor(hex: 0xFB7185)
+    )
+
+    private static let nordicTwilightPalette = ThemePalette(
+        bgPrimary: ThemeHexColor(hex: 0x10131F),
+        bgGrouped: ThemeHexColor(hex: 0x0A0C14),
+        surfaceCard: ThemeHexColor(hex: 0x171B2C),
+        surfaceElevated: ThemeHexColor(hex: 0x20263D),
+        surfaceStroke: ThemeHexColor(hex: 0x2F3857),
+        textPrimary: ThemeHexColor(hex: 0xEFF3FC),
+        textSecondary: ThemeHexColor(hex: 0xA3ADD0),
+        accentPrimary: ThemeHexColor(hex: 0x36D6C4),
+        onAccent: ThemeHexColor(hex: 0x0A0E17),
+        camFront: ThemeHexColor(hex: 0x5AB8FF),
+        camRear: ThemeHexColor(hex: 0xC084FC),
+        statusLive: ThemeHexColor(hex: 0x4ADE80),
+        statusWarning: ThemeHexColor(hex: 0xFBBF24),
+        statusError: ThemeHexColor(hex: 0xFB7185)
+    )
+
+    private static let cobaltAuditPalette = ThemePalette(
+        bgPrimary: ThemeHexColor(hex: 0xF1F5F9),
+        bgGrouped: ThemeHexColor(hex: 0xE6ECF2),
+        surfaceCard: ThemeHexColor(hex: 0xFFFFFF),
+        surfaceElevated: ThemeHexColor(hex: 0xFFFFFF),
+        surfaceStroke: ThemeHexColor(hex: 0xCBD5E1),
+        textPrimary: ThemeHexColor(hex: 0x0B1324),
+        textSecondary: ThemeHexColor(hex: 0x3E4C63),
+        accentPrimary: ThemeHexColor(hex: 0x1D4ED8),
+        onAccent: ThemeHexColor(hex: 0xFFFFFF),
+        camFront: ThemeHexColor(hex: 0x0369A1),
+        camRear: ThemeHexColor(hex: 0x5B21B6),
+        statusLive: ThemeHexColor(hex: 0x047857),
+        statusWarning: ThemeHexColor(hex: 0xA14B00),
+        statusError: ThemeHexColor(hex: 0xB91C1C)
     )
 }
 
