@@ -222,6 +222,8 @@ struct AppSettingsSectionsView: View {
     var body: some View {
         @Bindable var bindableStore = store
 
+        ThemePickerSection()
+
         Section {
             Toggle(isOn: $bindableStore.isDemoMode) {
                 HStack(spacing: RiderSpacing.sm) {
@@ -340,5 +342,99 @@ private struct SDCapacityBar: View {
         }
         .frame(height: 10)
         .clipShape(Capsule())
+    }
+}
+
+/// 2-column theme swatch selector inside the Camera tab's Appearance section.
+private struct ThemePickerSection: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.colorScheme) private var colorScheme
+
+    private let columns = [
+        GridItem(.flexible(), spacing: RiderSpacing.sm),
+        GridItem(.flexible(), spacing: RiderSpacing.sm)
+    ]
+
+    var body: some View {
+        Section {
+            LazyVGrid(columns: columns, spacing: RiderSpacing.sm) {
+                ForEach(AppTheme.allCases) { theme in
+                    themeSwatchCard(for: theme)
+                }
+            }
+            .padding(.vertical, RiderSpacing.xxs)
+        } header: {
+            Text("Appearance")
+        } footer: {
+            Text("Updates all tabs and sheets immediately without interrupting active streams or downloads.")
+        }
+    }
+
+    private func themeSwatchCard(for theme: AppTheme) -> some View {
+        let isSelected = store.selectedTheme == theme
+        let palette = theme.palette(for: colorScheme == .dark ? .dark : .light)
+
+        return Button {
+            store.selectedTheme = theme
+        } label: {
+            VStack(alignment: .leading, spacing: RiderSpacing.xs) {
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(palette.bgPrimary.color)
+                        .frame(width: 12, height: 12)
+                        .overlay(Circle().strokeBorder(palette.surfaceStroke.color, lineWidth: 0.75))
+
+                    Circle()
+                        .fill(palette.surfaceCard.color)
+                        .frame(width: 12, height: 12)
+                        .overlay(Circle().strokeBorder(palette.surfaceStroke.color, lineWidth: 0.75))
+
+                    Circle()
+                        .fill(palette.accentPrimary.color)
+                        .frame(width: 12, height: 12)
+
+                    Text("Aa")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(palette.textPrimary.color)
+
+                    Spacer(minLength: 0)
+
+                    if isSelected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.subheadline)
+                            .foregroundStyle(palette.accentPrimary.color)
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(theme.displayName)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(palette.textPrimary.color)
+                        .lineLimit(1)
+
+                    Text(theme.subtitle)
+                        .font(.caption2)
+                        .foregroundStyle(palette.textSecondary.color)
+                        .lineLimit(1)
+                }
+            }
+            .padding(RiderSpacing.sm)
+            .frame(maxWidth: .infinity, minHeight: 74, alignment: .leading)
+            .background(
+                palette.surfaceCard.color,
+                in: RoundedRectangle(cornerRadius: RiderRadius.chip, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: RiderRadius.chip, style: .continuous)
+                    .strokeBorder(
+                        isSelected ? palette.accentPrimary.color : palette.surfaceStroke.color,
+                        lineWidth: isSelected ? 2 : 1
+                    )
+            )
+            .contentShape(RoundedRectangle(cornerRadius: RiderRadius.chip, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(theme.displayName) theme, \(theme.subtitle)")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

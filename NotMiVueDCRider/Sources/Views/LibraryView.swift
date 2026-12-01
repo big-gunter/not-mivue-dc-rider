@@ -110,9 +110,11 @@ struct LibraryView: View {
             }
             .sheet(item: $activePlaybackItem) { item in
                 MediaPlaybackSheet(item: item)
+                    .applyRiderTheme(store.selectedTheme)
             }
             .sheet(isPresented: $isQueueSheetPresented) {
                 DownloadQueueSheet()
+                    .applyRiderTheme(store.selectedTheme)
             }
             .sheet(item: $preparedShareItem) { shareItem in
                 ShareSheetActivityView(activityItems: [shareItem.url])

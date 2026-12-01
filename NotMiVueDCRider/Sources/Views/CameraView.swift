@@ -16,9 +16,12 @@ struct CameraView: View {
                 RiderColor.bgGrouped.ignoresSafeArea()
 
                 Form {
-                    connectionAndKeepAliveSection
-                    CameraSettingsSectionsView(showFormatSDConfirm: $showFormatSDConfirm)
-                    AppSettingsSectionsView(showDeleteAllSavedConfirm: $showDeleteAllSavedConfirm)
+                    Group {
+                        connectionAndKeepAliveSection
+                        CameraSettingsSectionsView(showFormatSDConfirm: $showFormatSDConfirm)
+                        AppSettingsSectionsView(showDeleteAllSavedConfirm: $showDeleteAllSavedConfirm)
+                    }
+                    .listRowBackground(RiderColor.surfaceCard)
                 }
                 .formStyle(.grouped)
                 .scrollContentBackground(.hidden)

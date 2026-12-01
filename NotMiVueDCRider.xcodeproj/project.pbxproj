@@ -26,6 +26,7 @@
 		54C796A8A1F5682ED320C54D /* DownloadQueueSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B3371B0BBFA6EFC5B1457D7 /* DownloadQueueSheet.swift */; };
 		550E089EB08A8DF2B26757F9 /* MockDemoFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFFDF9BCFA07C4AF8159A82A /* MockDemoFixtures.swift */; };
 		58506806FE8B761BEB99298B /* RTSPStreamPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 289CB0A28C762BAA6905F9C4 /* RTSPStreamPlayer.swift */; };
+		62B318CA071A5D202983649C /* RiderThemes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 678E53F8BF8FD7139456F5F0 /* RiderThemes.swift */; };
 		6C3468D71406BF20CFD3D68F /* H264RTPDepacketizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF215E1198B518EEDBE8E0BD /* H264RTPDepacketizer.swift */; };
 		6FED476E4925D87F8B63C124 /* HTTPResponseClassifierTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59D7C2A985ED67978A71AEC8 /* HTTPResponseClassifierTests.swift */; };
 		7A23564E271EF43188E81EC0 /* GatewayDiscoveryServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F7A41E7C469735A955376EB /* GatewayDiscoveryServiceTests.swift */; };
@@ -37,6 +38,7 @@
 		9E61C76566BAF717F28F6FBF /* LiveHTTPDashcamClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 351FFF98F487C9D0DAAB2A1A /* LiveHTTPDashcamClient.swift */; };
 		9FB96354164AB1121056C7C3 /* ConnectionStatusPill.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB91AA907F8E8F24EAC82FC1 /* ConnectionStatusPill.swift */; };
 		A0026BE226DCC05A485B2217 /* LenientHTTPDownloadDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6E830822B0C5F6F858FBE14 /* LenientHTTPDownloadDriver.swift */; };
+		A0466A66A04987469536841D /* ThemePaletteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C22C6FF91737B3F61824E4D1 /* ThemePaletteTests.swift */; };
 		A3EA6DCB5C9E53AC55F06AB6 /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8164B5CD2065C5A98CAE306B /* AppStore.swift */; };
 		AAF7067B14F544237DF6F861 /* KeepAliveManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6487608DE5174847268C59A /* KeepAliveManager.swift */; };
 		B42A6FDF7226413D00D16C33 /* LenientHTTPClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FD99D5A4720644FB4574A11 /* LenientHTTPClient.swift */; };
@@ -85,6 +87,7 @@
 		4F7A41E7C469735A955376EB /* GatewayDiscoveryServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GatewayDiscoveryServiceTests.swift; sourceTree = "<group>"; };
 		59D7C2A985ED67978A71AEC8 /* HTTPResponseClassifierTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTTPResponseClassifierTests.swift; sourceTree = "<group>"; };
 		5C68BACDE0B6CADC45249355 /* AITProtocolParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AITProtocolParser.swift; sourceTree = "<group>"; };
+		678E53F8BF8FD7139456F5F0 /* RiderThemes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RiderThemes.swift; sourceTree = "<group>"; };
 		6B3371B0BBFA6EFC5B1457D7 /* DownloadQueueSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadQueueSheet.swift; sourceTree = "<group>"; };
 		76295F50E76DA6F994B86349 /* RootShellView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootShellView.swift; sourceTree = "<group>"; };
 		783F61F440E45A675445A64E /* LiveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveView.swift; sourceTree = "<group>"; };
@@ -106,6 +109,7 @@
 		B5C7B7BA6D05FAF50039729B /* SimulatedRoadViewport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimulatedRoadViewport.swift; sourceTree = "<group>"; };
 		BDA7AB84CE6F355AB9E6E60C /* RiderColors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RiderColors.swift; sourceTree = "<group>"; };
 		C1C3EDF21923C6B030FCE31E /* ProtocolProbeServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProtocolProbeServiceTests.swift; sourceTree = "<group>"; };
+		C22C6FF91737B3F61824E4D1 /* ThemePaletteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemePaletteTests.swift; sourceTree = "<group>"; };
 		C6487608DE5174847268C59A /* KeepAliveManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeepAliveManager.swift; sourceTree = "<group>"; };
 		C6BFF3FB7D7A24F62306879F /* KeepAliveManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeepAliveManagerTests.swift; sourceTree = "<group>"; };
 		CF215E1198B518EEDBE8E0BD /* H264RTPDepacketizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = H264RTPDepacketizer.swift; sourceTree = "<group>"; };
@@ -132,6 +136,7 @@
 				8D698CFEA38CC71069249092 /* LiveHTTPDashcamClientTests.swift */,
 				C1C3EDF21923C6B030FCE31E /* ProtocolProbeServiceTests.swift */,
 				EE2538282D1524B20B1BA624 /* RTSPStreamPlayerTests.swift */,
+				C22C6FF91737B3F61824E4D1 /* ThemePaletteTests.swift */,
 			);
 			path = NotMiVueDCRiderTests;
 			sourceTree = "<group>";
@@ -150,6 +155,7 @@
 			children = (
 				EB91AA907F8E8F24EAC82FC1 /* ConnectionStatusPill.swift */,
 				BDA7AB84CE6F355AB9E6E60C /* RiderColors.swift */,
+				678E53F8BF8FD7139456F5F0 /* RiderThemes.swift */,
 				3C96A997D7C4D4A6D18982AE /* RiderTypography.swift */,
 				2C40E6ED21B74080BC3D5A25 /* SettingIconTile.swift */,
 				D1118BAA5C1C36CA0C23B098 /* VideoHUDModifiers.swift */,
@@ -365,6 +371,7 @@
 				0BA7EEFDCDF84A5159D25125 /* LiveHTTPDashcamClientTests.swift in Sources */,
 				DD36AB4BA3AA4D2E0F1A27C6 /* ProtocolProbeServiceTests.swift in Sources */,
 				FFA10F0DDFDE98BB39534E80 /* RTSPStreamPlayerTests.swift in Sources */,
+				A0466A66A04987469536841D /* ThemePaletteTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -404,6 +411,7 @@
 				58506806FE8B761BEB99298B /* RTSPStreamPlayer.swift in Sources */,
 				159EC2AA04F0F9F1CD74327C /* RTSPVideoPlayerView.swift in Sources */,
 				2FF38C0EE299D9919D33ED26 /* RiderColors.swift in Sources */,
+				62B318CA071A5D202983649C /* RiderThemes.swift in Sources */,
 				F1076C5F33A9E77F33781347 /* RiderTypography.swift in Sources */,
 				2A049FBBEC3D7C1B3B999DAD /* RootShellView.swift in Sources */,
 				CF6237EEC5BDD97FCE47BD40 /* SettingIconTile.swift in Sources */,

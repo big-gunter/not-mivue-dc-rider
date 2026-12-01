@@ -14,6 +14,10 @@ struct SettingIconTile: View {
                 tint,
                 in: RoundedRectangle(cornerRadius: RiderRadius.iconTile, style: .continuous)
             )
+            .overlay(
+                RoundedRectangle(cornerRadius: RiderRadius.iconTile, style: .continuous)
+                    .strokeBorder(RiderColor.surfaceStroke, lineWidth: 0.5)
+            )
             .accessibilityHidden(true)
     }
 }

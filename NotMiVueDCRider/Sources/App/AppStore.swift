@@ -35,6 +35,11 @@ final class AppStore {
     var autoHideHUDSeconds: Int = 5
     var keepScreenAwakeInLiveView: Bool = true
 
+    var selectedTheme: AppTheme {
+        get { ThemeStore.shared.selectedTheme }
+        set { ThemeStore.shared.selectedTheme = newValue }
+    }
+
     // MARK: - Media & Downloads
     var onCameraMedia: [MediaItem] = []
     var savedInFilesMedia: [MediaItem] = []

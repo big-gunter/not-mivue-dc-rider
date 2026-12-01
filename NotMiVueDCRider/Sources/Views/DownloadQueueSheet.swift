@@ -50,83 +50,88 @@ struct DownloadQueueSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    HStack(spacing: RiderSpacing.xs) {
-                        Image(systemName: "info.circle.fill")
-                            .foregroundStyle(RiderColor.accentPrimary)
-                        Text(
-                            "Keep app open or Wi-Fi connected until downloads finish. " +
-                                "Completed clips appear in Apple Files automatically."
-                        )
-                        .font(.caption)
-                        .foregroundStyle(RiderColor.textSecondary)
-                    }
-                }
-
-                Section("Transfers (\(store.downloadQueue.count))") {
-                    if store.downloadQueue.isEmpty {
-                        Text("No transfers in queue.")
+                Group {
+                    Section {
+                        HStack(spacing: RiderSpacing.xs) {
+                            Image(systemName: "info.circle.fill")
+                                .foregroundStyle(RiderColor.accentPrimary)
+                            Text(
+                                "Keep app open or Wi-Fi connected until downloads finish. " +
+                                    "Completed clips appear in Apple Files automatically."
+                            )
+                            .font(.caption)
                             .foregroundStyle(RiderColor.textSecondary)
-                    } else {
-                        ForEach(store.downloadQueue) { entry in
-                            HStack(spacing: RiderSpacing.sm) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    HStack(spacing: 6) {
-                                        CameraChannelBadge(channel: entry.mediaItem.channel)
-                                        Text(entry.mediaItem.formattedTimestamp)
-                                            .font(RiderFont.clipTimestamp)
-                                            .lineLimit(1)
+                        }
+                    }
+
+                    Section("Transfers (\(store.downloadQueue.count))") {
+                        if store.downloadQueue.isEmpty {
+                            Text("No transfers in queue.")
+                                .foregroundStyle(RiderColor.textSecondary)
+                        } else {
+                            ForEach(store.downloadQueue) { entry in
+                                HStack(spacing: RiderSpacing.sm) {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        HStack(spacing: 6) {
+                                            CameraChannelBadge(channel: entry.mediaItem.channel)
+                                            Text(entry.mediaItem.formattedTimestamp)
+                                                .font(RiderFont.clipTimestamp)
+                                                .lineLimit(1)
+                                        }
+
+                                        Text(statusSubtitle(for: entry.status))
+                                            .font(RiderFont.telemetrySM)
+                                            .foregroundStyle(statusColor(for: entry.status))
+
+                                        if case .downloading(let progress, _) = entry.status {
+                                            ProgressView(value: progress)
+                                                .tint(RiderColor.accentPrimary)
+                                        }
                                     }
 
-                                    Text(statusSubtitle(for: entry.status))
-                                        .font(RiderFont.telemetrySM)
-                                        .foregroundStyle(statusColor(for: entry.status))
+                                    Spacer(minLength: 0)
 
-                                    if case .downloading(let progress, _) = entry.status {
-                                        ProgressView(value: progress)
-                                            .tint(RiderColor.accentPrimary)
+                                    Button(role: .destructive) {
+                                        store.cancelDownload(id: entry.id)
+                                    } label: {
+                                        Image(systemName: "xmark.circle.fill")
+                                            .font(.title3)
+                                            .foregroundStyle(RiderColor.textSecondary)
+                                            .frame(width: RiderSpacing.minTap, height: RiderSpacing.minTap)
                                     }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("Remove \(entry.mediaItem.filename) from queue")
                                 }
+                            }
+                        }
+                    }
 
-                                Spacer(minLength: 0)
+                    if !store.downloadQueue.isEmpty {
+                        Section("Queue Actions") {
+                            Button {
+                                store.pauseAllDownloads()
+                            } label: {
+                                Label("Pause All", systemImage: "pause.circle")
+                            }
 
-                                Button(role: .destructive) {
-                                    store.cancelDownload(id: entry.id)
-                                } label: {
-                                    Image(systemName: "xmark.circle.fill")
-                                        .font(.title3)
-                                        .foregroundStyle(RiderColor.textSecondary)
-                                        .frame(width: RiderSpacing.minTap, height: RiderSpacing.minTap)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("Remove \(entry.mediaItem.filename) from queue")
+                            Button {
+                                store.retryFailedDownloads()
+                            } label: {
+                                Label("Retry Interrupted / Failed", systemImage: "arrow.clockwise")
+                            }
+
+                            Button {
+                                store.clearCompletedDownloads()
+                            } label: {
+                                Label("Clear Completed", systemImage: "checkmark.circle")
                             }
                         }
                     }
                 }
-
-                if !store.downloadQueue.isEmpty {
-                    Section("Queue Actions") {
-                        Button {
-                            store.pauseAllDownloads()
-                        } label: {
-                            Label("Pause All", systemImage: "pause.circle")
-                        }
-
-                        Button {
-                            store.retryFailedDownloads()
-                        } label: {
-                            Label("Retry Interrupted / Failed", systemImage: "arrow.clockwise")
-                        }
-
-                        Button {
-                            store.clearCompletedDownloads()
-                        } label: {
-                            Label("Clear Completed", systemImage: "checkmark.circle")
-                        }
-                    }
-                }
+                .listRowBackground(RiderColor.surfaceCard)
             }
+            .scrollContentBackground(.hidden)
+            .background(RiderColor.bgGrouped)
             .navigationTitle("Download Queue")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

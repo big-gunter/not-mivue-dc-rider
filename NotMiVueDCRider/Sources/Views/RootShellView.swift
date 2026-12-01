@@ -36,7 +36,7 @@ struct RootShellView: View {
             .badge(store.shouldShowCameraAlertBadge ? Text("!") : nil)
         }
         .tabViewStyle(.sidebarAdaptable)
-        .tint(RiderColor.accentPrimary)
+        .applyRiderTheme(store.selectedTheme)
         .overlay(alignment: .top) {
             if let message = store.toastMessage {
                 Text(message)
@@ -52,13 +52,16 @@ struct RootShellView: View {
         }
         .sheet(isPresented: $bindableStore.isGuidedConnectPresented) {
             GuidedConnectSheet()
+                .applyRiderTheme(store.selectedTheme)
         }
         .sheet(isPresented: $bindableStore.isDiagnosticsPresented) {
             ConnectionDiagnosticsSheet()
+                .applyRiderTheme(store.selectedTheme)
         }
         .sheet(isPresented: $bindableStore.isConnectionPopoverPresented) {
             ConnectionQuickSheet()
                 .presentationDetents([.medium, .large])
+                .applyRiderTheme(store.selectedTheme)
         }
     }
 }
@@ -71,65 +74,70 @@ struct ConnectionQuickSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Status") {
-                    LabeledContent("State", value: store.connectionState.pillTitle)
-                    if let info = store.connectionState.activeDeviceInfo {
-                        LabeledContent("Model", value: info.model)
-                        LabeledContent("Gateway IP", value: info.gatewayIP)
-                            .font(RiderFont.telemetry)
-                        LabeledContent("Keep-Alive", value: store.keepAliveManager.statusSummary)
-                            .font(RiderFont.telemetrySM)
-                    } else {
-                        LabeledContent("Detected Gateway", value: store.detectedGatewayDisplay)
-                            .font(RiderFont.telemetry)
-                    }
-                }
-
-                if !store.keepAliveManager.recentPingLogs.isEmpty {
-                    Section("Recent Heartbeats") {
-                        ForEach(store.keepAliveManager.recentPingLogs.prefix(5)) { entry in
-                            KeepAlivePingRow(entry: entry)
+                Group {
+                    Section("Status") {
+                        LabeledContent("State", value: store.connectionState.pillTitle)
+                        if let info = store.connectionState.activeDeviceInfo {
+                            LabeledContent("Model", value: info.model)
+                            LabeledContent("Gateway IP", value: info.gatewayIP)
+                                .font(RiderFont.telemetry)
+                            LabeledContent("Keep-Alive", value: store.keepAliveManager.statusSummary)
+                                .font(RiderFont.telemetrySM)
+                        } else {
+                            LabeledContent("Detected Gateway", value: store.detectedGatewayDisplay)
+                                .font(RiderFont.telemetry)
                         }
                     }
-                }
 
-                Section {
-                    if store.connectionState.isConnectedOrWarning {
-                        Button {
-                            Task { await store.retryKeepAliveNow() }
-                        } label: {
-                            Label("Send Keep-Alive Now", systemImage: "waveform.path.ecg")
-                                .frame(minHeight: RiderSpacing.minTap)
-                        }
-
-                        Button(role: .destructive) {
-                            Task {
-                                await store.disconnectCamera()
-                                dismiss()
+                    if !store.keepAliveManager.recentPingLogs.isEmpty {
+                        Section("Recent Heartbeats") {
+                            ForEach(store.keepAliveManager.recentPingLogs.prefix(5)) { entry in
+                                KeepAlivePingRow(entry: entry)
                             }
-                        } label: {
-                            Label("Disconnect", systemImage: "wifi.slash")
-                                .frame(minHeight: RiderSpacing.minTap)
                         }
-                    } else {
+                    }
+
+                    Section {
+                        if store.connectionState.isConnectedOrWarning {
+                            Button {
+                                Task { await store.retryKeepAliveNow() }
+                            } label: {
+                                Label("Send Keep-Alive Now", systemImage: "waveform.path.ecg")
+                                    .frame(minHeight: RiderSpacing.minTap)
+                            }
+
+                            Button(role: .destructive) {
+                                Task {
+                                    await store.disconnectCamera()
+                                    dismiss()
+                                }
+                            } label: {
+                                Label("Disconnect", systemImage: "wifi.slash")
+                                    .frame(minHeight: RiderSpacing.minTap)
+                            }
+                        } else {
+                            Button {
+                                dismiss()
+                                store.isGuidedConnectPresented = true
+                            } label: {
+                                Label("Connect to Camera", systemImage: "wifi")
+                                    .frame(minHeight: RiderSpacing.minTap)
+                            }
+                        }
+
                         Button {
                             dismiss()
-                            store.isGuidedConnectPresented = true
+                            store.isDiagnosticsPresented = true
                         } label: {
-                            Label("Connect to Camera", systemImage: "wifi")
+                            Label("Connection Diagnostics & Endpoint Probe", systemImage: "terminal.fill")
                                 .frame(minHeight: RiderSpacing.minTap)
                         }
                     }
-
-                    Button {
-                        dismiss()
-                        store.isDiagnosticsPresented = true
-                    } label: {
-                        Label("Connection Diagnostics & Endpoint Probe", systemImage: "terminal.fill")
-                            .frame(minHeight: RiderSpacing.minTap)
-                    }
                 }
+                .listRowBackground(RiderColor.surfaceCard)
             }
+            .scrollContentBackground(.hidden)
+            .background(RiderColor.bgGrouped)
             .navigationTitle("Connection & Keep-Alive")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
