@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UIKit
 import XCTest
 
 @testable import NotMiVueDCRider
@@ -89,6 +90,57 @@ final class ThemePaletteTests: XCTestCase {
             let reloaded = ThemeStore(userDefaults: isolatedDefaults)
             XCTAssertEqual(reloaded.selectedTheme, theme)
         }
+    }
+
+    @MainActor
+    func testAllRiderColorsResolveOffMainThreadWithoutCrashing() async {
+        let originalTheme = ThemeStore.shared.selectedTheme
+        defer { ThemeStore.shared.selectedTheme = originalTheme }
+
+        var allTokens: [Color] = []
+        for theme in AppTheme.allCases {
+            ThemeStore.shared.selectedTheme = theme
+            allTokens.append(contentsOf: [
+                RiderColor.bgPrimary,
+                RiderColor.bgGrouped,
+                RiderColor.surfaceCard,
+                RiderColor.surfaceElevated,
+                RiderColor.surfaceStroke,
+                RiderColor.textPrimary,
+                RiderColor.textSecondary,
+                RiderColor.accentPrimary,
+                RiderColor.onAccent,
+                RiderColor.camFront,
+                RiderColor.camRear,
+                RiderColor.statusLive,
+                RiderColor.statusWarning,
+                RiderColor.statusError
+            ])
+        }
+
+        let resolvedCount = await Task.detached(priority: .utility) {
+            let lightTraits = UITraitCollection(userInterfaceStyle: .light)
+            let darkTraits = UITraitCollection(userInterfaceStyle: .dark)
+            var count = 0
+            for color in allTokens {
+                let uiColor = UIColor(color)
+                let lightResolved = uiColor.resolvedColor(with: lightTraits)
+                let darkResolved = uiColor.resolvedColor(with: darkTraits)
+                var red: CGFloat = 0
+                var green: CGFloat = 0
+                var blue: CGFloat = 0
+                var alpha: CGFloat = 0
+                if lightResolved.getRed(&red, green: &green, blue: &blue, alpha: &alpha) {
+                    count += 1
+                }
+                if darkResolved.getRed(&red, green: &green, blue: &blue, alpha: &alpha) {
+                    count += 1
+                }
+            }
+            return count
+        }.value
+
+        XCTAssertEqual(resolvedCount, AppTheme.allCases.count * 14 * 2)
     }
 }
 

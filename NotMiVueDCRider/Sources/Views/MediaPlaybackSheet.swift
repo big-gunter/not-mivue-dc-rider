@@ -123,6 +123,7 @@ final class VideoPlaybackController {
     }
 
     private func handleItemStatus(_ item: AVPlayerItem) {
+        guard player?.currentItem === item else { return }
         switch item.status {
         case .readyToPlay:
             guard loadState != .ready else { return }
@@ -244,51 +245,51 @@ struct MediaPlaybackSheet: View {
 
     @ViewBuilder
     private func videoStage(localURL: URL) -> some View {
-        switch playbackController.loadState {
-        case .failed(let message):
-            VStack(spacing: RiderSpacing.md) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 40))
-                    .foregroundStyle(RiderColor.statusWarning)
-
-                Text("Unable to Play in Built-In Player")
-                    .font(.headline)
-                    .foregroundStyle(RiderColor.hudText)
-
-                Text(message)
-                    .font(.subheadline)
-                    .foregroundStyle(RiderColor.hudText.opacity(0.8))
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 360)
-
-                Button {
-                    activeShareItem = ShareableURLItem(url: localURL)
-                } label: {
-                    Label("Open in Another Player", systemImage: "square.and.arrow.up")
-                        .font(.headline)
-                        .foregroundStyle(RiderColor.onAccent)
-                        .frame(maxWidth: 280, minHeight: RiderSpacing.roadsideTap)
-                        .background(RiderColor.accentPrimary, in: RoundedRectangle(cornerRadius: RiderRadius.card))
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(RiderSpacing.lg)
-
-        case .idle, .loading:
+        if case .failed(let message) = playbackController.loadState {
+            failedVideoView(message: message, localURL: localURL)
+        } else {
             ZStack {
-                if let player = playbackController.player {
-                    NativeAVPlayerView(player: player)
-                }
-                ProgressView("Loading video…")
-                    .tint(RiderColor.hudText)
-                    .foregroundStyle(RiderColor.hudText)
-                    .padding(RiderSpacing.md)
-                    .background(RiderColor.hudScrim, in: RoundedRectangle(cornerRadius: RiderRadius.chip))
-            }
+                NativeAVPlayerView(player: playbackController.player)
 
-        case .ready:
-            NativeAVPlayerView(player: playbackController.player)
+                if playbackController.loadState != .ready {
+                    ProgressView("Loading video…")
+                        .tint(RiderColor.hudText)
+                        .foregroundStyle(RiderColor.hudText)
+                        .padding(RiderSpacing.md)
+                        .background(RiderColor.hudScrim, in: RoundedRectangle(cornerRadius: RiderRadius.chip))
+                }
+            }
         }
+    }
+
+    private func failedVideoView(message: String, localURL: URL) -> some View {
+        VStack(spacing: RiderSpacing.md) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 40))
+                .foregroundStyle(RiderColor.statusWarning)
+
+            Text("Unable to Play in Built-In Player")
+                .font(.headline)
+                .foregroundStyle(RiderColor.hudText)
+
+            Text(message)
+                .font(.subheadline)
+                .foregroundStyle(RiderColor.hudText.opacity(0.8))
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 360)
+
+            Button {
+                activeShareItem = ShareableURLItem(url: localURL)
+            } label: {
+                Label("Open in Another Player", systemImage: "square.and.arrow.up")
+                    .font(.headline)
+                    .foregroundStyle(RiderColor.onAccent)
+                    .frame(maxWidth: 280, minHeight: RiderSpacing.roadsideTap)
+                    .background(RiderColor.accentPrimary, in: RoundedRectangle(cornerRadius: RiderRadius.card))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(RiderSpacing.lg)
     }
 
     private var downloadPromptStage: some View {

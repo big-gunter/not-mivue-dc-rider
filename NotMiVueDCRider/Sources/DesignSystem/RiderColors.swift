@@ -37,10 +37,19 @@ enum RiderColor {
 
     private static func themed(_ keyPath: KeyPath<ThemePalette, ThemeHexColor>) -> Color {
         let activeTheme = ThemeStore.shared.selectedTheme
-        return Color(uiColor: UIColor { traitCollection in
-            activeTheme.palette(for: traitCollection.userInterfaceStyle)[keyPath: keyPath].uiColor
-        })
+        let light = activeTheme.palette(for: .light)[keyPath: keyPath]
+        let dark = activeTheme.palette(for: .dark)[keyPath: keyPath]
+        return makeDynamicSwiftUIColor(light: light, dark: dark)
     }
+}
+
+private func makeDynamicSwiftUIColor(light: ThemeHexColor, dark: ThemeHexColor) -> Color {
+    if light == dark {
+        return light.color
+    }
+    return Color(uiColor: UIColor { traitCollection in
+        (traitCollection.userInterfaceStyle == .dark ? dark : light).uiColor
+    })
 }
 
 /// Canonical corner radii for RiderCam surfaces and badges.
