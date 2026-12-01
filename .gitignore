@@ -27,6 +27,7 @@ build/
 *.jpg
 *.jpeg
 *.png
+!NotMiVueDCRider/Resources/Assets.xcassets/AppIcon.appiconset/*.png
 *.heic
 *.pcap
 *.pcapng
