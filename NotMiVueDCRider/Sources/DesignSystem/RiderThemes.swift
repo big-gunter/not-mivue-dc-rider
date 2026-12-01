@@ -59,7 +59,7 @@ struct ThemePalette: Equatable, Sendable {
     let statusError: ThemeHexColor
 }
 
-/// Eleven custom color themes selectable live without interrupting streams, downloads, or keep-alive.
+/// Seventeen custom color themes selectable live without interrupting streams, downloads, or keep-alive.
 enum AppTheme: String, CaseIterable, Identifiable, Sendable {
     case systemDefault
     case darkGreen
@@ -67,56 +67,23 @@ enum AppTheme: String, CaseIterable, Identifiable, Sendable {
     case solarizedLight
     case red
     case race
+    case superbikeCorsa
     case deepHorizon
     case titanium
     case twilightTouring
     case nordicTwilight
     case cobaltAudit
+    case sakuraNight
+    case pacificMist
+    case canyonTrail
+    case paperbackStudio
+    case alabasterSpec
 
     var id: String { rawValue }
 
-    var displayName: String {
-        switch self {
-        case .systemDefault: return "Default"
-        case .darkGreen: return "Dark Green"
-        case .solarizedDark: return "Solarized Dark"
-        case .solarizedLight: return "Solarized Light"
-        case .red: return "Red"
-        case .race: return "Race"
-        case .deepHorizon: return "Deep Horizon"
-        case .titanium: return "Titanium"
-        case .twilightTouring: return "Twilight Touring"
-        case .nordicTwilight: return "Nordic Twilight"
-        case .cobaltAudit: return "Cobalt Audit"
-        }
-    }
-
-    var subtitle: String {
-        switch self {
-        case .systemDefault: return "Adaptive Orange • Light & Dark"
-        case .darkGreen: return "Night Forest • High-Vis Green"
-        case .solarizedDark: return "Deep Teal • Precision Cyan"
-        case .solarizedLight: return "Warm Parchment • Cobalt Blue"
-        case .red: return "Adaptive Crimson • Light & Dark"
-        case .race: return "Carbon • Deep Red • Silver"
-        case .deepHorizon: return "Lead Orchestrator • Midnight & Hydrogen Cyan"
-        case .titanium: return "Apple Engineer • Grade 5 Titanium & Blue"
-        case .twilightTouring: return "UX Engineer • Dusk Slate & High-Vis Amber"
-        case .nordicTwilight: return "UI Engineer • Matte Indigo & Glacier Teal"
-        case .cobaltAudit: return "QA Agent • Lab Slate & Precision Cobalt"
-        }
-    }
-
-    var preferredColorScheme: ColorScheme? {
-        switch self {
-        case .systemDefault, .red:
-            return nil
-        case .darkGreen, .solarizedDark, .race, .deepHorizon, .titanium, .twilightTouring, .nordicTwilight:
-            return .dark
-        case .solarizedLight, .cobaltAudit:
-            return .light
-        }
-    }
+    var displayName: String { Self.descriptors[self]?.displayName ?? "Default" }
+    var subtitle: String { Self.descriptors[self]?.subtitle ?? "" }
+    var preferredColorScheme: ColorScheme? { Self.descriptors[self]?.preferredColorScheme }
 
     func palette(for style: UIUserInterfaceStyle) -> ThemePalette {
         if let fixed = Self.fixedPalettes[self] {
@@ -130,31 +97,128 @@ enum AppTheme: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// All distinct appearance palettes belonging to this theme (both Light & Dark for adaptive themes).
+    var allPalettes: [ThemePalette] {
+        if let fixed = Self.fixedPalettes[self] {
+            return [fixed]
+        }
+        return [palette(for: .light), palette(for: .dark)]
+    }
+
+    private struct ThemeDescriptor {
+        let displayName: String
+        let subtitle: String
+        let preferredColorScheme: ColorScheme?
+    }
+
+    private static let descriptors: [AppTheme: ThemeDescriptor] = [
+        .systemDefault: ThemeDescriptor(
+            displayName: "Default",
+            subtitle: "Adaptive Orange • Light & Dark",
+            preferredColorScheme: nil
+        ),
+        .darkGreen: ThemeDescriptor(
+            displayName: "Dark Green",
+            subtitle: "Night Forest • High-Vis Green",
+            preferredColorScheme: .dark
+        ),
+        .solarizedDark: ThemeDescriptor(
+            displayName: "Solarized Dark",
+            subtitle: "Deep Teal • Precision Cyan",
+            preferredColorScheme: .dark
+        ),
+        .solarizedLight: ThemeDescriptor(
+            displayName: "Solarized Light",
+            subtitle: "Warm Parchment • Cobalt Blue",
+            preferredColorScheme: .light
+        ),
+        .red: ThemeDescriptor(
+            displayName: "Red",
+            subtitle: "Adaptive Crimson • Light & Dark",
+            preferredColorScheme: nil
+        ),
+        .race: ThemeDescriptor(
+            displayName: "Race",
+            subtitle: "Carbon • Deep Red • Silver",
+            preferredColorScheme: .dark
+        ),
+        .superbikeCorsa: ThemeDescriptor(
+            displayName: "Superbike Corsa",
+            subtitle: "Superbike TFT • Forged Carbon & Brembo Gold",
+            preferredColorScheme: .dark
+        ),
+        .deepHorizon: ThemeDescriptor(
+            displayName: "Deep Horizon",
+            subtitle: "Lead Orchestrator • Midnight & Hydrogen Cyan",
+            preferredColorScheme: .dark
+        ),
+        .titanium: ThemeDescriptor(
+            displayName: "Titanium",
+            subtitle: "Apple Engineer • Grade 5 Titanium & Blue",
+            preferredColorScheme: .dark
+        ),
+        .twilightTouring: ThemeDescriptor(
+            displayName: "Twilight Touring",
+            subtitle: "UX Engineer • Dusk Slate & High-Vis Amber",
+            preferredColorScheme: .dark
+        ),
+        .nordicTwilight: ThemeDescriptor(
+            displayName: "Nordic Twilight",
+            subtitle: "UI Engineer • Matte Indigo & Glacier Teal",
+            preferredColorScheme: .dark
+        ),
+        .cobaltAudit: ThemeDescriptor(
+            displayName: "Cobalt Audit",
+            subtitle: "QA Agent • Lab Slate & Precision Cobalt",
+            preferredColorScheme: .light
+        ),
+        .sakuraNight: ThemeDescriptor(
+            displayName: "Sakura Night",
+            subtitle: "Lead Orchestrator • Obsidian & Neon Sakura",
+            preferredColorScheme: .dark
+        ),
+        .pacificMist: ThemeDescriptor(
+            displayName: "Pacific Mist",
+            subtitle: "Apple Engineer • Coastal Fog & Seafoam",
+            preferredColorScheme: .light
+        ),
+        .canyonTrail: ThemeDescriptor(
+            displayName: "Canyon Trail",
+            subtitle: "UX Engineer • Sunlit Sandstone & Terracotta",
+            preferredColorScheme: .light
+        ),
+        .paperbackStudio: ThemeDescriptor(
+            displayName: "Paperback Studio",
+            subtitle: "UI Engineer • Warm Paper & Verdigris",
+            preferredColorScheme: .light
+        ),
+        .alabasterSpec: ThemeDescriptor(
+            displayName: "Alabaster Spec",
+            subtitle: "QA Agent • Warm Stone & Deep Jade",
+            preferredColorScheme: .light
+        )
+    ]
+
     private static let fixedPalettes: [AppTheme: ThemePalette] = [
         .darkGreen: darkGreenPalette,
         .solarizedDark: solarizedDarkPalette,
         .solarizedLight: solarizedLightPalette,
         .race: racePalette,
+        .superbikeCorsa: superbikeCorsaPalette,
         .deepHorizon: deepHorizonPalette,
         .titanium: titaniumPalette,
         .twilightTouring: twilightTouringPalette,
         .nordicTwilight: nordicTwilightPalette,
-        .cobaltAudit: cobaltAuditPalette
+        .cobaltAudit: cobaltAuditPalette,
+        .sakuraNight: sakuraNightPalette,
+        .pacificMist: pacificMistPalette,
+        .canyonTrail: canyonTrailPalette,
+        .paperbackStudio: paperbackStudioPalette,
+        .alabasterSpec: alabasterSpecPalette
     ]
+}
 
-    /// All distinct appearance palettes belonging to this theme (both Light & Dark for adaptive themes).
-    var allPalettes: [ThemePalette] {
-        switch self {
-        case .systemDefault:
-            return [Self.defaultLight, Self.defaultDark]
-        case .red:
-            return [Self.redLight, Self.redDark]
-        case .darkGreen, .solarizedDark, .solarizedLight, .race,
-             .deepHorizon, .titanium, .twilightTouring, .nordicTwilight, .cobaltAudit:
-            return [palette(for: preferredColorScheme == .light ? .light : .dark)]
-        }
-    }
-
+extension AppTheme {
     // MARK: - Palettes
 
     private static let defaultLight = ThemePalette(
@@ -374,6 +438,108 @@ enum AppTheme: String, CaseIterable, Identifiable, Sendable {
         camFront: ThemeHexColor(hex: 0x0369A1),
         camRear: ThemeHexColor(hex: 0x5B21B6),
         statusLive: ThemeHexColor(hex: 0x047857),
+        statusWarning: ThemeHexColor(hex: 0xA14B00),
+        statusError: ThemeHexColor(hex: 0xB91C1C)
+    )
+
+    private static let superbikeCorsaPalette = ThemePalette(
+        bgPrimary: ThemeHexColor(hex: 0x090A0D),
+        bgGrouped: ThemeHexColor(hex: 0x050507),
+        surfaceCard: ThemeHexColor(hex: 0x12141A),
+        surfaceElevated: ThemeHexColor(hex: 0x1B1E27),
+        surfaceStroke: ThemeHexColor(hex: 0x2F3443),
+        textPrimary: ThemeHexColor(hex: 0xF5F6F8),
+        textSecondary: ThemeHexColor(hex: 0xA1A8B8),
+        accentPrimary: ThemeHexColor(hex: 0xF5B82E),
+        onAccent: ThemeHexColor(hex: 0x090A0D),
+        camFront: ThemeHexColor(hex: 0x38BDF8),
+        camRear: ThemeHexColor(hex: 0xA78BFA),
+        statusLive: ThemeHexColor(hex: 0x34D399),
+        statusWarning: ThemeHexColor(hex: 0xFBBF24),
+        statusError: ThemeHexColor(hex: 0xFF5A52)
+    )
+
+    private static let sakuraNightPalette = ThemePalette(
+        bgPrimary: ThemeHexColor(hex: 0x0B0810),
+        bgGrouped: ThemeHexColor(hex: 0x050408),
+        surfaceCard: ThemeHexColor(hex: 0x15101D),
+        surfaceElevated: ThemeHexColor(hex: 0x1F182B),
+        surfaceStroke: ThemeHexColor(hex: 0x352947),
+        textPrimary: ThemeHexColor(hex: 0xFDF4FF),
+        textSecondary: ThemeHexColor(hex: 0xC4B0D4),
+        accentPrimary: ThemeHexColor(hex: 0xF472B6),
+        onAccent: ThemeHexColor(hex: 0x0B0810),
+        camFront: ThemeHexColor(hex: 0x38BDF8),
+        camRear: ThemeHexColor(hex: 0xC084FC),
+        statusLive: ThemeHexColor(hex: 0x34D399),
+        statusWarning: ThemeHexColor(hex: 0xFBBF24),
+        statusError: ThemeHexColor(hex: 0xFB7185)
+    )
+
+    private static let pacificMistPalette = ThemePalette(
+        bgPrimary: ThemeHexColor(hex: 0xF2F6F7),
+        bgGrouped: ThemeHexColor(hex: 0xE6ECEE),
+        surfaceCard: ThemeHexColor(hex: 0xFFFFFF),
+        surfaceElevated: ThemeHexColor(hex: 0xFFFFFF),
+        surfaceStroke: ThemeHexColor(hex: 0xC7D6DC),
+        textPrimary: ThemeHexColor(hex: 0x0E1B24),
+        textSecondary: ThemeHexColor(hex: 0x3E5663),
+        accentPrimary: ThemeHexColor(hex: 0x006B7D),
+        onAccent: ThemeHexColor(hex: 0xFFFFFF),
+        camFront: ThemeHexColor(hex: 0x0369A1),
+        camRear: ThemeHexColor(hex: 0x6D28D9),
+        statusLive: ThemeHexColor(hex: 0x157A42),
+        statusWarning: ThemeHexColor(hex: 0x9A4D00),
+        statusError: ThemeHexColor(hex: 0xC41E3A)
+    )
+
+    private static let canyonTrailPalette = ThemePalette(
+        bgPrimary: ThemeHexColor(hex: 0xFAF7F2),
+        bgGrouped: ThemeHexColor(hex: 0xF1ECE3),
+        surfaceCard: ThemeHexColor(hex: 0xFFFFFF),
+        surfaceElevated: ThemeHexColor(hex: 0xFFFDF9),
+        surfaceStroke: ThemeHexColor(hex: 0xDDD3C3),
+        textPrimary: ThemeHexColor(hex: 0x1E1A16),
+        textSecondary: ThemeHexColor(hex: 0x5C5349),
+        accentPrimary: ThemeHexColor(hex: 0xB4460A),
+        onAccent: ThemeHexColor(hex: 0xFFFFFF),
+        camFront: ThemeHexColor(hex: 0x0369A1),
+        camRear: ThemeHexColor(hex: 0x6D28D9),
+        statusLive: ThemeHexColor(hex: 0x15803D),
+        statusWarning: ThemeHexColor(hex: 0x9A5804),
+        statusError: ThemeHexColor(hex: 0xB91C1C)
+    )
+
+    private static let paperbackStudioPalette = ThemePalette(
+        bgPrimary: ThemeHexColor(hex: 0xF7F4EE),
+        bgGrouped: ThemeHexColor(hex: 0xEDE9E0),
+        surfaceCard: ThemeHexColor(hex: 0xFFFFFF),
+        surfaceElevated: ThemeHexColor(hex: 0xFFFFFF),
+        surfaceStroke: ThemeHexColor(hex: 0xDDD6C8),
+        textPrimary: ThemeHexColor(hex: 0x1C1917),
+        textSecondary: ThemeHexColor(hex: 0x57534E),
+        accentPrimary: ThemeHexColor(hex: 0x0F766E),
+        onAccent: ThemeHexColor(hex: 0xFFFFFF),
+        camFront: ThemeHexColor(hex: 0x0369A1),
+        camRear: ThemeHexColor(hex: 0x6D28D9),
+        statusLive: ThemeHexColor(hex: 0x15803D),
+        statusWarning: ThemeHexColor(hex: 0xB45309),
+        statusError: ThemeHexColor(hex: 0xC81E1E)
+    )
+
+    private static let alabasterSpecPalette = ThemePalette(
+        bgPrimary: ThemeHexColor(hex: 0xF7F6F2),
+        bgGrouped: ThemeHexColor(hex: 0xECEAE2),
+        surfaceCard: ThemeHexColor(hex: 0xFFFFFF),
+        surfaceElevated: ThemeHexColor(hex: 0xFFFFFF),
+        surfaceStroke: ThemeHexColor(hex: 0xD6D3C9),
+        textPrimary: ThemeHexColor(hex: 0x161817),
+        textSecondary: ThemeHexColor(hex: 0x4A4E4C),
+        accentPrimary: ThemeHexColor(hex: 0x0F6E66),
+        onAccent: ThemeHexColor(hex: 0xFFFFFF),
+        camFront: ThemeHexColor(hex: 0x0369A1),
+        camRear: ThemeHexColor(hex: 0x6D28D9),
+        statusLive: ThemeHexColor(hex: 0x15803D),
         statusWarning: ThemeHexColor(hex: 0xA14B00),
         statusError: ThemeHexColor(hex: 0xB91C1C)
     )

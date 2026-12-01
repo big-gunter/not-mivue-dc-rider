@@ -6,8 +6,8 @@ import XCTest
 @testable import NotMiVueDCRider
 
 final class ThemePaletteTests: XCTestCase {
-    func testAllElevenThemesAndPreferredColorSchemes() {
-        XCTAssertEqual(AppTheme.allCases.count, 11)
+    func testAllSeventeenThemesAndPreferredColorSchemes() {
+        XCTAssertEqual(AppTheme.allCases.count, 17)
         XCTAssertEqual(
             AppTheme.allCases,
             [
@@ -17,11 +17,17 @@ final class ThemePaletteTests: XCTestCase {
                 .solarizedLight,
                 .red,
                 .race,
+                .superbikeCorsa,
                 .deepHorizon,
                 .titanium,
                 .twilightTouring,
                 .nordicTwilight,
-                .cobaltAudit
+                .cobaltAudit,
+                .sakuraNight,
+                .pacificMist,
+                .canyonTrail,
+                .paperbackStudio,
+                .alabasterSpec
             ]
         )
 
@@ -31,20 +37,26 @@ final class ThemePaletteTests: XCTestCase {
         XCTAssertEqual(AppTheme.solarizedLight.preferredColorScheme, .light)
         XCTAssertNil(AppTheme.red.preferredColorScheme)
         XCTAssertEqual(AppTheme.race.preferredColorScheme, .dark)
+        XCTAssertEqual(AppTheme.superbikeCorsa.preferredColorScheme, .dark)
         XCTAssertEqual(AppTheme.deepHorizon.preferredColorScheme, .dark)
         XCTAssertEqual(AppTheme.titanium.preferredColorScheme, .dark)
         XCTAssertEqual(AppTheme.twilightTouring.preferredColorScheme, .dark)
         XCTAssertEqual(AppTheme.nordicTwilight.preferredColorScheme, .dark)
         XCTAssertEqual(AppTheme.cobaltAudit.preferredColorScheme, .light)
+        XCTAssertEqual(AppTheme.sakuraNight.preferredColorScheme, .dark)
+        XCTAssertEqual(AppTheme.pacificMist.preferredColorScheme, .light)
+        XCTAssertEqual(AppTheme.canyonTrail.preferredColorScheme, .light)
+        XCTAssertEqual(AppTheme.paperbackStudio.preferredColorScheme, .light)
+        XCTAssertEqual(AppTheme.alabasterSpec.preferredColorScheme, .light)
     }
 
-    func testAllThirteenPaletteVariantsMeetWCAGAAContrast() {
+    func testAllNineteenPaletteVariantsMeetWCAGAAContrast() {
         let allVariants = AppTheme.allCases.flatMap { theme in
             theme.allPalettes.enumerated().map { index, palette in
                 (label: "\(theme.displayName)[\(index)]", palette: palette)
             }
         }
-        XCTAssertEqual(allVariants.count, 13)
+        XCTAssertEqual(allVariants.count, 19)
 
         let minimumRatio = 4.5
         for variant in allVariants {

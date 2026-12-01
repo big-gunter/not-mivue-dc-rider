@@ -393,6 +393,12 @@ private struct ThemePickerSection: View {
                         .fill(palette.accentPrimary.color)
                         .frame(width: 12, height: 12)
 
+                    if theme == .superbikeCorsa {
+                        Circle()
+                            .fill(palette.statusError.color)
+                            .frame(width: 12, height: 12)
+                    }
+
                     Text("Aa")
                         .font(.caption2.weight(.bold))
                         .foregroundStyle(palette.textPrimary.color)
