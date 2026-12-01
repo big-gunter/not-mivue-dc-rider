@@ -364,7 +364,7 @@ actor LiveHTTPDashcamClient: DashcamClientProtocol {
         config.waitsForConnectivity = false
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
         config.httpAdditionalHeaders = [
-            "User-Agent": LenientHTTPClient.mimickedUserAgent,
+            "User-Agent": LenientHTTPClient.defaultUserAgent,
             "Cache-Control": "no-cache"
         ]
         return config

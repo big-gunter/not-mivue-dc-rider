@@ -37,7 +37,8 @@ final class LenientHTTPClientTests: XCTestCase {
         XCTAssertEqual(String(data: response.body, encoding: .utf8), "0\nOK\n")
 
         let requestText = String(data: capturedRequest.data, encoding: .utf8) ?? ""
-        XCTAssertTrue(requestText.contains("User-Agent: \(LenientHTTPClient.mimickedUserAgent)"))
+        XCTAssertTrue(requestText.contains("User-Agent: RiderCam/1.0"))
+        XCTAssertTrue(requestText.contains("User-Agent: \(LenientHTTPClient.defaultUserAgent)"))
     }
 
     func testProbeHeadAndPrefixCancelsEndlessStreamOverLoopbackNWConnection() async throws {

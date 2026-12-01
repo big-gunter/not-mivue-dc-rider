@@ -66,7 +66,7 @@ protocol HTTPTransportClient: Sendable {
 
 /// Lightweight `Network.framework` HTTP/1.1 client tolerating malformed header lines injected by AIT firmware.
 final class LenientHTTPClient: HTTPTransportClient, @unchecked Sendable {
-    static let mimickedUserAgent = "Navman%20MiVue%20Pro/211 CFNetwork/3896.200.61 Darwin/27.2.0"
+    static let defaultUserAgent = "RiderCam/1.0"
 
     func get(
         host: String,
@@ -158,7 +158,7 @@ final class LenientHTTPClient: HTTPTransportClient, @unchecked Sendable {
         let raw = [
             "GET \(normalizedPath) HTTP/1.1",
             "Host: \(host)",
-            "User-Agent: \(mimickedUserAgent)",
+            "User-Agent: \(defaultUserAgent)",
             "Accept: */*",
             "Connection: close",
             "",

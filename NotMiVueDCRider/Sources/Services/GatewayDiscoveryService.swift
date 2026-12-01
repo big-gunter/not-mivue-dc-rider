@@ -98,7 +98,7 @@ final class GatewayDiscoveryService: GatewayDiscoveryProviding, @unchecked Senda
 
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
         request.httpMethod = "GET"
-        request.setValue(LenientHTTPClient.mimickedUserAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue(LenientHTTPClient.defaultUserAgent, forHTTPHeaderField: "User-Agent")
 
         let start = ContinuousClock.now
         do {

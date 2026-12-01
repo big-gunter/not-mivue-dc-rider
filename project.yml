@@ -1,6 +1,6 @@
 name: NotMiVueDCRider
 options:
-  bundleIdPrefix: org.notmivue
+  bundleIdPrefix: org.ridercam
   deploymentTarget:
     iOS: "26.0"
   xcodeVersion: "26.0"

@@ -340,7 +340,7 @@ final class RTSPConnectionDriver: @unchecked Sendable {
         var lines = [
             "\(method) \(targetURL.absoluteString) RTSP/1.0",
             "CSeq: \(currentCSeq)",
-            "User-Agent: \(LenientHTTPClient.mimickedUserAgent)"
+            "User-Agent: \(LenientHTTPClient.defaultUserAgent)"
         ]
         for (key, value) in extraHeaders.sorted(by: { $0.key < $1.key }) {
             lines.append("\(key): \(value)")

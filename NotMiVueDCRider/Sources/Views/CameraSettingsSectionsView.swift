@@ -307,9 +307,9 @@ struct AppSettingsSectionsView: View {
             .disabled(store.savedInFilesMedia.isEmpty)
         }
 
-        Section("About & Open Source") {
+        Section {
             LabeledContent("Version") {
-                Text("1.0.0 (Milestone 2)")
+                Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0")
                     .font(RiderFont.telemetrySM)
             }
             LabeledContent("License", value: "MIT Open Source")
@@ -318,6 +318,13 @@ struct AppSettingsSectionsView: View {
             } label: {
                 Label("Connection Diagnostics & Endpoint Probe", systemImage: "terminal.fill")
             }
+        } header: {
+            Text("About & Open Source")
+        } footer: {
+            Text(
+                "Independent open-source companion app—not affiliated with, endorsed by, or sponsored by Navman or MiTAC. " +
+                    "Product and Wi-Fi names are referenced solely to identify compatible dashcam hardware."
+            )
         }
     }
 }

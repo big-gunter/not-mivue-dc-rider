@@ -144,7 +144,7 @@ enum AppTheme: String, CaseIterable, Identifiable, Sendable {
         ),
         .superbikeCorsa: ThemeDescriptor(
             displayName: "Superbike Corsa",
-            subtitle: "Superbike TFT • Forged Carbon & Brembo Gold",
+            subtitle: "Superbike TFT • Forged Carbon & Anodized Gold",
             preferredColorScheme: .dark
         ),
         .deepHorizon: ThemeDescriptor(
