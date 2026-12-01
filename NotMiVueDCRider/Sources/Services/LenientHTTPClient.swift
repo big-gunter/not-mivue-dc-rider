@@ -66,6 +66,8 @@ protocol HTTPTransportClient: Sendable {
 
 /// Lightweight `Network.framework` HTTP/1.1 client tolerating malformed header lines injected by AIT firmware.
 final class LenientHTTPClient: HTTPTransportClient, @unchecked Sendable {
+    static let mimickedUserAgent = "Navman%20MiVue%20Pro/211 CFNetwork/3896.200.61 Darwin/27.2.0"
+
     func get(
         host: String,
         port: UInt16 = 80,
@@ -156,7 +158,7 @@ final class LenientHTTPClient: HTTPTransportClient, @unchecked Sendable {
         let raw = [
             "GET \(normalizedPath) HTTP/1.1",
             "Host: \(host)",
-            "User-Agent: RiderCam/1.0",
+            "User-Agent: \(mimickedUserAgent)",
             "Accept: */*",
             "Connection: close",
             "",
@@ -290,6 +292,7 @@ private final class BufferedHTTPDriver: @unchecked Sendable {
     private let maxBodyBytes: Int?
 
     private let lock = NSLock()
+    private var retainedSelf: BufferedHTTPDriver?
     private var continuation: CheckedContinuation<LenientHTTPResponse, Error>?
     private var buffer = Data()
     private var parsedHead: LenientHTTPResponseHead?
@@ -317,6 +320,7 @@ private final class BufferedHTTPDriver: @unchecked Sendable {
             self?.finish(with: .failure(DashcamServiceError.timeout))
         }
         lock.lock()
+        retainedSelf = self
         timeoutWorkItem = timeoutItem
         lock.unlock()
         queue.asyncAfter(deadline: .now() + timeout, execute: timeoutItem)
@@ -338,8 +342,8 @@ private final class BufferedHTTPDriver: @unchecked Sendable {
                 }
             })
         case .waiting(let error):
-            if case .posix(let code) = error, code == .ECONNREFUSED {
-                finish(with: .failure(DashcamServiceError.networkUnreachable))
+            if Self.shouldFailFast(on: error) {
+                finish(with: .failure(LenientHTTPClient.mapNWError(error)))
             }
         case .failed(let error):
             finish(with: .failure(LenientHTTPClient.mapNWError(error)))
@@ -348,6 +352,13 @@ private final class BufferedHTTPDriver: @unchecked Sendable {
         default:
             break
         }
+    }
+
+    private static func shouldFailFast(on error: NWError) -> Bool {
+        if case .posix(let code) = error {
+            return code == .ECONNREFUSED || code == .ENETUNREACH || code == .EHOSTUNREACH
+        }
+        return false
     }
 
     private func receiveNextChunk() {
@@ -383,9 +394,18 @@ private final class BufferedHTTPDriver: @unchecked Sendable {
 
         guard let head = parsedHead else { return nil }
         let currentBodyCount = buffer.count - bodyStartIndex
-        if let maxBodyBytes, currentBodyCount >= maxBodyBytes {
-            let slice = buffer.subdata(in: bodyStartIndex..<(bodyStartIndex + maxBodyBytes))
-            return LenientHTTPResponse(head: head, body: slice)
+        if let maxBodyBytes {
+            if head.statusCode >= 400 || currentBodyCount >= maxBodyBytes {
+                let sliceCount = min(currentBodyCount, maxBodyBytes)
+                let slice = buffer.subdata(in: bodyStartIndex..<(bodyStartIndex + sliceCount))
+                return LenientHTTPResponse(head: head, body: slice)
+            }
+            if !head.isChunked, let expected = head.contentLength, Int64(currentBodyCount) >= expected {
+                let sliceCount = min(currentBodyCount, maxBodyBytes)
+                let slice = buffer.subdata(in: bodyStartIndex..<(bodyStartIndex + sliceCount))
+                return LenientHTTPResponse(head: head, body: slice)
+            }
+            return nil
         }
         if !head.isChunked, let expected = head.contentLength, Int64(currentBodyCount) >= expected {
             let body = buffer.subdata(in: bodyStartIndex..<(bodyStartIndex + Int(expected)))
@@ -418,6 +438,7 @@ private final class BufferedHTTPDriver: @unchecked Sendable {
         continuation = nil
         let timeoutItem = timeoutWorkItem
         timeoutWorkItem = nil
+        retainedSelf = nil
         lock.unlock()
 
         timeoutItem?.cancel()

@@ -11,6 +11,7 @@ final class DownloadTransferDriver: @unchecked Sendable {
     private let progress: @Sendable (Double, Double) -> Void
 
     private let lock = NSLock()
+    private var retainedSelf: DownloadTransferDriver?
     private var continuation: CheckedContinuation<LenientHTTPResponseHead, Error>?
     private var headerBuffer = Data()
     private var parsedHead: LenientHTTPResponseHead?
@@ -38,6 +39,9 @@ final class DownloadTransferDriver: @unchecked Sendable {
     }
 
     func start() {
+        lock.lock()
+        retainedSelf = self
+        lock.unlock()
         resetInactivityTimeout()
         connection.stateUpdateHandler = { [weak self] state in
             self?.handleState(state)
@@ -67,6 +71,11 @@ final class DownloadTransferDriver: @unchecked Sendable {
                     self?.receiveChunk()
                 }
             })
+        case .waiting(let error):
+            if case .posix(let code) = error,
+               code == .ECONNREFUSED || code == .ENETUNREACH || code == .EHOSTUNREACH {
+                finish(with: .failure(LenientHTTPClient.mapNWError(error)))
+            }
         case .failed(let error):
             finish(with: .failure(LenientHTTPClient.mapNWError(error)))
         case .cancelled:
@@ -180,6 +189,7 @@ final class DownloadTransferDriver: @unchecked Sendable {
         continuation = nil
         let timeoutItem = timeoutWorkItem
         timeoutWorkItem = nil
+        retainedSelf = nil
         lock.unlock()
 
         timeoutItem?.cancel()

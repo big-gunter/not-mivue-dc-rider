@@ -353,7 +353,9 @@ final class AppStore {
     // MARK: - Protocol Probe Diagnostics
 
     func runSafeEndpointProbe() async {
+        guard !isProbing else { return }
         isProbing = true
+        lastProbeReport = nil
         liveProbeResults = []
         refreshWiFiEnvironment()
 

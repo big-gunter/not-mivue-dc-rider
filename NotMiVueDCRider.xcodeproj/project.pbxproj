@@ -11,6 +11,7 @@
 		0BA7EEFDCDF84A5159D25125 /* LiveHTTPDashcamClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D698CFEA38CC71069249092 /* LiveHTTPDashcamClientTests.swift */; };
 		112C7890D7A793CAE704389B /* FilesStorageService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35011A028A40FE079DF41F20 /* FilesStorageService.swift */; };
 		175F80B999D6D3BC3703125A /* LiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 783F61F440E45A675445A64E /* LiveView.swift */; };
+		17DBC2CA1635533DCDDC82E8 /* LenientHTTPClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8B95A100BF2EF4CB3B53D66 /* LenientHTTPClientTests.swift */; };
 		19BE2A6B4366B6766584C0E8 /* ProtocolProbeService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A5F3F0A06EF25A8FBABB5A4 /* ProtocolProbeService.swift */; };
 		22D57ABFDE7E307D4CBE4BA4 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBCBBA5B66B51677082C433D /* LibraryView.swift */; };
 		2A049FBBEC3D7C1B3B999DAD /* RootShellView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76295F50E76DA6F994B86349 /* RootShellView.swift */; };
@@ -90,6 +91,7 @@
 		9A5F3F0A06EF25A8FBABB5A4 /* ProtocolProbeService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProtocolProbeService.swift; sourceTree = "<group>"; };
 		A04A45E7FA42C6A4A359247D /* NotMiVueDCRiderTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = NotMiVueDCRiderTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A5D1D68C38CC7551BD5F26FD /* HTTPResponseClassifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTTPResponseClassifier.swift; sourceTree = "<group>"; };
+		A8B95A100BF2EF4CB3B53D66 /* LenientHTTPClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LenientHTTPClientTests.swift; sourceTree = "<group>"; };
 		AFC5C1594CF506699612BD5E /* GuidedConnectSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuidedConnectSheet.swift; sourceTree = "<group>"; };
 		AFFDF9BCFA07C4AF8159A82A /* MockDemoFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockDemoFixtures.swift; sourceTree = "<group>"; };
 		B063E58E8B4A91A6246CF8F0 /* GatewayDiscoveryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GatewayDiscoveryService.swift; sourceTree = "<group>"; };
@@ -116,6 +118,7 @@
 				4F7A41E7C469735A955376EB /* GatewayDiscoveryServiceTests.swift */,
 				59D7C2A985ED67978A71AEC8 /* HTTPResponseClassifierTests.swift */,
 				C6BFF3FB7D7A24F62306879F /* KeepAliveManagerTests.swift */,
+				A8B95A100BF2EF4CB3B53D66 /* LenientHTTPClientTests.swift */,
 				8D698CFEA38CC71069249092 /* LiveHTTPDashcamClientTests.swift */,
 				C1C3EDF21923C6B030FCE31E /* ProtocolProbeServiceTests.swift */,
 			);
@@ -343,6 +346,7 @@
 				7A23564E271EF43188E81EC0 /* GatewayDiscoveryServiceTests.swift in Sources */,
 				6FED476E4925D87F8B63C124 /* HTTPResponseClassifierTests.swift in Sources */,
 				EC4D151CC45BCDCD2A4075D5 /* KeepAliveManagerTests.swift in Sources */,
+				17DBC2CA1635533DCDDC82E8 /* LenientHTTPClientTests.swift in Sources */,
 				0BA7EEFDCDF84A5159D25125 /* LiveHTTPDashcamClientTests.swift in Sources */,
 				DD36AB4BA3AA4D2E0F1A27C6 /* ProtocolProbeServiceTests.swift in Sources */,
 			);

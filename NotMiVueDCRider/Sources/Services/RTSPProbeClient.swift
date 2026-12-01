@@ -186,6 +186,7 @@ private final class RTSPProbeDriver: @unchecked Sendable {
     private let timeout: TimeInterval
 
     private let lock = NSLock()
+    private var retainedSelf: RTSPProbeDriver?
     private var continuation: CheckedContinuation<String, Error>?
     private var timeoutItem: DispatchWorkItem?
     private var accumulated = Data()
@@ -217,6 +218,7 @@ private final class RTSPProbeDriver: @unchecked Sendable {
             }
         }
         lock.lock()
+        retainedSelf = self
         timeoutItem = item
         lock.unlock()
         queue.asyncAfter(deadline: .now() + timeout, execute: item)
@@ -237,6 +239,11 @@ private final class RTSPProbeDriver: @unchecked Sendable {
                     self?.readLoop()
                 }
             })
+        case .waiting(let error):
+            if case .posix(let code) = error,
+               code == .ECONNREFUSED || code == .ENETUNREACH || code == .EHOSTUNREACH {
+                finish(with: .failure(DashcamServiceError.networkUnreachable))
+            }
         case .failed(let error):
             finish(with: .failure(error))
         case .cancelled:
@@ -329,6 +336,7 @@ private final class RTSPProbeDriver: @unchecked Sendable {
         continuation = nil
         let item = timeoutItem
         timeoutItem = nil
+        retainedSelf = nil
         lock.unlock()
 
         item?.cancel()
